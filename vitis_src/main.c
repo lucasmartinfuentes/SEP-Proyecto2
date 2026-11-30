@@ -200,14 +200,11 @@ static XGpio   gpio_luz;
 
 static volatile u8  bandera_tick_juego = 0;  /* Timer 0             */
 static volatile u8  bandera_evento_luz = 0;  /* INT del OPT3001     */
-<<<<<<< HEAD
-=======
 
 /* Evidencia de AO2: cuantas interrupciones llegaron de cada timer. El main las
  * imprime y las pone en 0 una vez por segundo (deben salir ~30 y ~200). */
 static volatile u32 cuenta_int_t0 = 0;
 static volatile u32 cuenta_int_t1 = 0;
->>>>>>> fcde57de24566e9bc54cc20e2edc2af4a52e9b02
 static volatile Sensores sensores;           /* lo llena el Timer 1 */
 
 /* Pico del microfono (|mic - reposo|) desde la ultima vez que el juego lo miro.
@@ -726,11 +723,8 @@ static void manejar_evento_luz(Juego *j)
     u16 config = 0, raw = 0;
     u32 cl;
 
-<<<<<<< HEAD
-=======
     cuenta_int_luz++;     /* evidencia de AO2 en la pantalla del menu */
 
->>>>>>> fcde57de24566e9bc54cc20e2edc2af4a52e9b02
     /* Leer el registro de config limpia el latch del INT (datasheet, bit L) */
     opt3001_leer_reg(OPT_REG_CONFIG, &config);
     opt3001_leer_reg(OPT_REG_RESULT, &raw);
@@ -745,13 +739,10 @@ static void manejar_evento_luz(Juego *j)
         opt3001_configurar(OPT_CONFIG, OPT_UMBRAL_BAJO, OPT_UMBRAL_ALTO);
 
     j->redibujar = 1;     /* cambia el color del cielo: repintar todo */
-<<<<<<< HEAD
-=======
 
     /* Si el sensor alcanzo a avisar de nuevo mientras se cambiaban los limites,
      * ese aviso es de la ventana vieja: se descarta para no volver a alternar. */
     bandera_evento_luz = 0;
->>>>>>> fcde57de24566e9bc54cc20e2edc2af4a52e9b02
 }
 
 /* =============================================================================
@@ -798,30 +789,6 @@ static void dibujar_hud(u32 puntaje, int temp)
 }
 
 /* Valores en vivo en la parte baja del menu (AO1): microfono, acelerometro,
-<<<<<<< HEAD
- * luz (lux) y temperatura. Sirve tambien para calibrar sin la UART. */
-static void dibujar_diagnostico(const volatile Sensores *s)
-{
-    char buf[24];
-    u32 cl = opt3001_a_centilux(s->luz_raw);
-
-    pintar_rect(0, 112, PANTALLA_ANCHO - 1, PANTALLA_ALTO - 1, COLOR_CIELO_DIA);
-    sprintf(buf, "M:%d A:%d", s->mic, s->acx);
-    GUI_DisString_EN(2, 112, buf, &Font8, COLOR_CIELO_DIA, BLACK);
-    sprintf(buf, "L:%d.%02d T:%d", (int)(cl / 100), (int)(cl % 100), s->temp);
-    GUI_DisString_EN(2, 120, buf, &Font8, COLOR_CIELO_DIA, BLACK);
-}
-
-static void dibujar_menu(const Juego *j)
-{
-    LCD_Clear(COLOR_CIELO_DIA);
-    GUI_DisString_EN(8, 30, "FLAPPY VOZ", &Font16, COLOR_CIELO_DIA, BLACK);
-    GUI_DisString_EN(14, 56, "Aplaude para", &Font12, COLOR_CIELO_DIA, BLACK);
-    GUI_DisString_EN(30, 70, "empezar", &Font12, COLOR_CIELO_DIA, BLACK);
-    GUI_DisString_EN(14, 90, "Record:", &Font12, COLOR_CIELO_DIA, BLACK);
-    GUI_DisNum(76, 90, (int32_t)j->record, &Font12, COLOR_CIELO_DIA, BLACK);
-    /* temperatura y luz se muestran abajo, en dibujar_diagnostico() */
-=======
  * luz (lux) y temperatura. Sirve tambien para calibrar sin la UART.
  * Las lineas 4 a 7 son ademas la evidencia de AO1 y AO2 en pantalla: modo
  * dia/noche, interrupciones por segundo de cada timer, registros del OPT3001
@@ -881,7 +848,6 @@ static void dibujar_menu(const Juego *j)
 
     /* Dibuja inmediatamente los labels con los valores actuales */
     dibujar_diagnostico(&sensores);
->>>>>>> fcde57de24566e9bc54cc20e2edc2af4a52e9b02
 }
 
 /* Redibujo incremental. Si j->redibujar == 1 (inicio de partida o cambio de
