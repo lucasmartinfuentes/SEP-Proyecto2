@@ -48,16 +48,16 @@ Zynq, Zybo Z7, BoosterPack MKII, Flappy Bird, máquina de estados, interrupcione
 \section{Arquitectura de Hardware y Software (1 punto)}
 \label{sec:arq_hard}
 
-\PARstart{F}{lappy} por voz es un juego de un jugador que se muestra en la pantalla de $128\times128$ píxeles de la BoosterPack. El jugador controla un pájaro que cae por la gravedad y que sube cada vez que se aplaude cerca del micrófono. Por la pantalla avanzan tubos con un hueco, y el jugador tiene que pasar el pájaro por el hueco sin chocar. Cada tubo que se pasa suma un punto y el juego termina al primer choque. Si se inclina la placa hacia un lado los tubos avanzan más rápido y hacia el otro más lento, y si se apaga la luz de la pieza el cielo se pone negro y el juego se vuelve más difícil.
+\PARstart{F}{lappy} por voz es un juego basado en Flappy Bird~\cite{flappy}, de un jugador, que se muestra en la pantalla de $128\times128$ píxeles de la BoosterPack. El jugador controla un pájaro que cae por la gravedad y que sube cada vez que se aplaude cerca del micrófono. Por la pantalla avanzan tubos con un hueco, y el jugador tiene que pasar el pájaro por el hueco sin chocar. Cada tubo que se pasa suma un punto y el juego termina al primer choque. Si se inclina la placa hacia un lado los tubos avanzan más rápido y hacia el otro más lento, y si se apaga la luz de la pieza el cielo se pone negro y el juego se vuelve más difícil. El aporte del grupo sobre el juego original es el control por sonido, inclinación y luz, la música generada por un IP propio y el récord guardado en la microSD.
 
 Para la implementación se dividió el trabajo entre la lógica programable (PL), hecha en Vivado, y el procesador (PS), programado en C en Vitis. El procesador lleva una máquina de estados con 3 estados (menú, jugando y fin de juego) que avanza en cada interrupción del Timer 0. Los bloques de la PL se comunican con el procesador por el bus AXI4-Lite, y las tres interrupciones llegan al controlador de interrupciones del PS~\cite{ug585}. La Fig. 1 resume la arquitectura, distinguiendo los bloques escritos por el grupo, los que vienen de la plantilla del curso y los IP de Xilinx.
 
-\begin{figure}[h]
+\begin{figure*}[t]
     \centering
-    \figura{figuras/diagrama.png}{1.0\columnwidth}
-    \caption{Diagrama de bloques. Sobre cada flecha se indica el dato que viaja y sobre cada bloque la actividad que cumple.}
+    \figura{figuras/diagrama.png}{1.0\textwidth}
+    \caption{Diagrama de bloques. Están todos los bloques del block design de Vivado (PL) y los módulos del programa en C (PS). Sobre cada flecha va el dato que viaja y debajo su formato; cada bloque tiene arriba la actividad que cumple y en cursiva de dónde se sacó.}
     \label{fig:diagrama}
-\end{figure}
+\end{figure*}
 
 \begin{itemize}
         \item SPI de la pantalla y del ADC: dos AXI Quad SPI de la plantilla del proyecto~\cite{proy02,lab10}. Uno manda a la pantalla los píxeles en formato RGB565 (16 bits) y el otro lee del ADC de 10 bits el micrófono, el acelerómetro y el joystick.
@@ -92,13 +92,13 @@ AC1 (\pend{100}\%): La máquina de estados del juego tiene 3 estados: \textit{ES
 \\
 AC2 (\pend{100}\%): Se usaron estructuras (\textit{Sensores}, \textit{Pajaro}, \textit{Tubo}, \textit{Juego} y \textit{Musica}), arreglos (los tubos y las notas de cada canción), funciones que reciben punteros, como \textit{juego\_actualizar(Juego *j, const Sensores *s)} y \textit{opt3001\_leer\_reg(u8 reg, u16 *valor)}, y macros como \textit{CARGA\_TIMER(hz)} y las constantes de calibración.
 \\
-AC3 (\pend{100}\%): Además de los 3 periféricos de la AO1 se usaron el joystick, que elige la dificultad en el menú, y el sensor de temperatura TMP006~\cite{tmp006}, que achica el hueco de los tubos cuando la temperatura sube \pend{2} °C sobre la del encendido.
+AC3 (\pend{100}\%): Además de los 3 periféricos de la AO1 se usaron el joystick y el sensor de temperatura TMP006~\cite{tmp006}. En el menú, cada vez que se mueve el joystick cambia la dificultad (fácil, normal o difícil), que es la velocidad de los tubos: 1, 2 o 3 píxeles por tick. Durante la partida, si la temperatura sube 2 °C sobre la del inicio, los tubos nuevos salen con un hueco de 30 píxeles en vez de 40, y la temperatura del HUD se pinta roja.
 \\
 AC4 (\pend{100}\%): Se creó la imagen de arranque con el FSBL, el bitstream y el programa, y se grabó en la memoria QSPI. Con el jumper JP5 en QSPI el juego parte solo al encender la placa~\cite{ayud08}.
 \\
 AC5 (\pend{100}\%): Un ILA en modo monitor captura las transacciones AXI entre el procesador y axi\_musica mientras el juego corre, y un VIO permite silenciar el buzzer (\textit{vio\_mute}) y leer el período de la nota que suena (\textit{nota\_actual}). La diferencia entre ambos se explica en la sección de resultados.
 \\
-AC6 (\pend{100}\%): Cada estado tiene su melodía, compuesta por el grupo, y suena un bip corto cada vez que se suma un punto. De noche cambia la melodía del juego. El IP solo genera el tono, y el programa en C recorre un arreglo de notas por canción y escribe en el IP la nota que toca en cada momento.
+AC6 (\pend{100}\%): El menú y el fin de juego tienen su melodía, compuesta por el grupo, y durante la partida suena un bip corto cada vez que se suma un punto. De noche el menú toca otra melodía. El IP solo genera el tono, y el programa en C recorre un arreglo de notas por canción y escribe en el IP la nota que toca en cada momento. Como el micrófono está en la misma placa que el buzzer, mientras suena una nota (y 100 ms después) el detector de aplausos no escucha, y por eso durante la partida no hay melodía, solo bips.
 \\
 AC7 (\pend{100}\%): El récord se guarda en el archivo \textit{record.txt} de la microSD y se lee al encender, usando la librería xilffs (FatFs)~\cite{xilffs,fatfs}. Si no hay tarjeta el juego funciona igual y muestra ``sin SD''.
 \\
@@ -149,7 +149,7 @@ Otro problema fue que el driver que genera Vivado 2020.1 para un IP propio trae 
     \item Se esperaba que los timers interrumpieran 30 y 200 veces por segundo. En la placa se midieron exactamente 30 y 200 durante el juego, pero 72 y 480 en el menú. La diferencia se debió a que el segundo se medía contando ticks y el menú perdía ticks al dibujar, no a los timers.
     \item Se esperaba que axi\_musica dejara la salida en alto la mitad del período con volumen 0 y un dieciseisavo con volumen 3. En la simulación estuvo 50 de 100 ciclos y 6 de 100, o sea 50 $\%$ y 6 $\%$, porque 100 dividido en 16 se trunca a 6.
     \item Se esperaba que las notas sonaran a $100\,\text{MHz}/\text{PERIODO}$. Al grabar el buzzer con un micrófono externo, el armónico de la nota Sol (392 Hz) se midió en 783,8 Hz frente a 784,0 esperados, y Do5, Si4 y Re5 se midieron en 523,1, 494,4 y 587,5 Hz frente a 523,3, 493,9 y 587,3 Hz, todas con menos de 0,2 $\%$ de error, que es la resolución de la medición.
-    \item Se esperaba que el buzzer no afectara al micrófono. Sin embargo, con la música sonando el detector marcó aplausos falsos con el pico saturado (511 sobre el reposo), varias veces por segundo, porque el buzzer está en la misma placa que el micrófono. \pend{cómo se resolvió y con qué resultado}
+    \item Se esperaba que el buzzer no afectara al micrófono. Sin embargo, con la música sonando el detector marcó aplausos falsos con el pico saturado (511 sobre el reposo), varias veces por segundo, porque el buzzer está en la misma placa que el micrófono. Se resolvió ignorando el micrófono mientras suena una nota y 100 ms después, y dejando la partida solo con bips. \pend{confirmar en la placa cuántos aplausos falsos quedan}
     \item \pend{De N aplausos se detectaron M, con un umbral de 150 sobre el reposo de 512.}
     \item Sobre el juego, se esperaba procesar los 30 ticks de cada segundo. Durante la partida se procesaron los 30, pero en el menú solo 30 de cada 72 interrupciones del Timer 0 (42 $\%$), porque dibujar los valores de los sensores tarda más que los 33 ms de un tick. \pend{confirmar después de la corrección y agregar el tiempo de dibujo medido}
     \item \pend{Uso de recursos: el juego completo ocupa X $\%$ de las LUT, y el ILA y el VIO se llevan Y de ellas.}
@@ -161,6 +161,8 @@ Una mejora sería mover la detección del aplauso a la PL, con un bloque en VHDL
 Por otro lado, se podrían guardar las melodías dentro de axi\_musica en una memoria, como el Cancion.vhd del proyecto Snake~\cite{snake}, para que el procesador solo diga qué canción tocar y el tempo no dependa del ciclo principal. También se podría acelerar el dibujo, ya que una pantalla completa son $128\cdot128\cdot16 = 262.144$ bits por SPI, por ejemplo con una memoria de imagen en la DDR que se mande con DMA.
 
 \begin{thebibliography}{00}
+
+\bibitem{flappy} D. Nguyen, ``Flappy Bird,'' .GEARS Studios, 2013. [Videojuego].
 
 \bibitem{proy02} IEE2463-SEP, ``PROY02: plantilla Proyecto\_Base\_Booster\_2025,'' GitHub. https://github.com/IEE2463-SEP/PROY02
 

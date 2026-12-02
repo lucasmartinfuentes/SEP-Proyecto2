@@ -1,27 +1,7 @@
-/* =============================================================================
- *  main.c  --  Proyecto 2 IEE2463 SEP  --  "Flappy por voz" (nombre tentativo)
- * -----------------------------------------------------------------------------
- *  ESTADO: logica del juego completa (v1). Compila en teoria, PERO NO SE HA
- *  PROBADO EN LA ZYBO. Los valores marcados con "CALIBRAR" son provisorios y hay
- *  que ajustarlos con mediciones reales (ver README, punto 3 del avance).
- *
- *  Que hace este archivo:
- *    - Inicializacion de LCD (SPI0), ADC (SPI1) e I2C (TMP006 + OPT3001).
- *      Drivers: los de la plantilla del curso (LCD_*, ADC, I2C, Delay).
- *    - AO2: 2 AXI Timer con interrupcion + interrupcion del sensor de luz
- *      (pin INT del OPT3001 -> axi_gpio_luz -> IRQ_F2P -> GIC).
- *      Patron de AYUD07 (XTmrCtr_SetHandler) adaptado al GIC del Zynq (XScuGic),
- *      como en el ejemplo Snake (PROY02-Ejemplo).
- *    - AO1: registros del OPT3001 (0x01, 0x02, 0x03) escritos y leidos de vuelta;
- *      pantalla dinamica con microfono (aleteo), acelerometro (velocidad de los
- *      tubos), luz (modo noche) y temperatura (HUD).
- *    - AC1/AC2: maquina de estados + structs + funciones con punteros.
- *
- *  Regla de este archivo: las interrupciones SOLO levantan banderas o leen el
- *  ADC (rapido). Todo lo lento (I2C, dibujar en el LCD) va en el while del main.
- *
- *  Hardware: ver README.md (direcciones e IDs de interrupcion).
- * ============================================================================= */
+/* main.c - Flappy por voz. Proyecto 2 IEE2463, grupo 9
+ * Juego: el pajaro aletea con un aplauso (mic), la inclinacion cambia la velocidad,
+ * la luz pasa a modo noche. Drivers LCD/ADC/I2C de la plantilla (Lab 10, AY10, AY11).
+ * Timers + GIC basado en Lab 7/AY7 y el proyecto Snake. */
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -74,42 +54,22 @@ extern XIic  iic;            /* I2C: TMP006 (0x40) y OPT3001 (0x44)      */
 #define FREC_SENSORES_HZ     200     /* Timer 1: muestreo del ADC (mic, acelerometro)  */
 #define CARGA_TIMER(hz)      (AXI_CLK_HZ / (hz))
 
-/* ---------------------------------------------------------------------------
- *  OPT3001 (sensor de luz) -- registros (datasheet en REF-Documentacion)
- *    0x00 Result | 0x01 Configuration | 0x02 Low Limit | 0x03 High Limit
- *  Formato de 0x00/0x02/0x03: E[15:12] exponente, R[11:0] mantisa,
- *  lux = 0.01 * 2^E * R
- * --------------------------------------------------------------------------- */
+/* OPT3001: 0x00 resultado, 0x01 config, 0x02 lim bajo, 0x03 lim alto
+ * lux = 0.01 * 2^E * R  (E bits 15-12, R bits 11-0) */
 #define OPT_REG_RESULT       0x00
 #define OPT_REG_CONFIG       0x01
 #define OPT_REG_LIM_BAJO     0x02
 #define OPT_REG_LIM_ALTO     0x03
 
-/* Configuracion 0xC410: RN=0xC (rango automatico), CT=0 (100 ms), M=10 (continuo),
- *   L=1 (latch: el INT queda activo hasta leer el registro de config),
- *   POL=0 (INT activo en bajo), FC=00 (1 medicion fuera de rango basta).
- * OJO: read_opt() de I2C.c reescribe 0xC410 en cada lectura. Aca no se usa
- *   read_opt(); se lee con opt3001_leer_reg().
- *
- * Comparador de ventana con histeresis (la interrupcion salta cuando el resultado
- * sale de [limite bajo, limite alto]):
- *   - Modo DIA:   avisa si lux < 20  (tapar el sensor). Sin limite alto.
- *   - Modo NOCHE: avisa si lux > 60  (destapar).        Sin limite bajo.
- *   Cada vez que salta, manejar_evento_luz() cambia de ventana.
- *   Estos son los registros modificados de AO1 -> mostrarlo en el video.
- *   CALIBRAR: medir cuantos lux marca el sensor destapado y tapado (la pantalla del
- *   menu y la UART los muestran) y ajustar. Codificacion: (E << 12) | R con
- *   lux = 0.01 * 2^E * R  (R de 12 bits, o sea centilux = R << E). */
+/* 0xC410: rango auto, continuo, latch, INT activo en bajo.
+ * Dia: avisa bajo 20 lux. Noche: avisa sobre 60 lux (histeresis). */
 #define OPT_CONFIG              0xC410
 #define OPT_UMBRAL_BAJO         0x07D0  /* modo dia:   E=0, R=2000 -> 20 lux      */
 #define OPT_UMBRAL_ALTO         0xBFFF  /* modo dia:   fondo de escala (sin limite) */
 #define OPT_UMBRAL_BAJO_NOCHE   0x0000  /* modo noche: sin limite bajo            */
 #define OPT_UMBRAL_ALTO_NOCHE   0x1BB8  /* modo noche: E=1, R=3000 -> 60 lux      */
 
-/* ---------------------------------------------------------------------------
- *  Parametros del juego (pantalla de la Booster: 128 x 128 px, colores RGB565)
- *  La franja superior (HUD_ALTO) es del marcador: el juego ocurre debajo.
- * --------------------------------------------------------------------------- */
+/* Juego: pantalla 128x128, arriba la franja del puntaje (HUD) */
 #define PANTALLA_ANCHO       128
 #define PANTALLA_ALTO        128
 #define HUD_ALTO             14
@@ -127,6 +87,10 @@ extern XIic  iic;            /* I2C: TMP006 (0x40) y OPT3001 (0x44)      */
 #define IMPULSO_ALETEO       (-6)
 #define VEL_CAIDA_MAX        5       /* limite de caida para no atravesar el suelo */
 #define VELOCIDAD_TUBOS      2
+#define HUECO_CALOR          30      /* AC3: hueco cuando hace calor */
+#define TEMP_CALOR           2       /* AC3: grados sobre la temp. del inicio */
+#define JOY_CENTRO           512     /* AC3: joystick suelto. CALIBRAR */
+#define JOY_UMBRAL           300     /* AC3: cuanto hay que moverlo */
 
 /* CALIBRAR: microfono. El reposo se mide solo al arrancar (calibrar_mic), asi
  * que hay que estar en silencio al encender. MIC_UMBRAL es cuanto debe superar
@@ -171,6 +135,7 @@ typedef struct {
     int16_t x_ant;      /* x del tick anterior (para borrar)         */
     int16_t hueco_y;    /* y donde empieza el hueco                  */
     u8      contado;    /* 1 si ya sumo punto                        */
+    u8      alto;       /* alto del hueco (AC3: baja con calor)      */
 } Tubo;
 
 typedef struct {
@@ -190,12 +155,11 @@ typedef struct {
     u8          modo_noche;    /* lo cambia la interrupcion de luz          */
     u8          redibujar;     /* 1 = repintar todo el fondo en el proximo dibujo */
     u16         ticks_estado;  /* ticks desde que entro al estado actual    */
+    u8          dificultad;    /* AC3: 0 facil, 1 normal, 2 dificil         */
+    int         temp_inicio;   /* AC3: temperatura al empezar la partida    */
 } Juego;
 
-/* ---------------------------------------------------------------------------
- *  Variables globales
- *  'volatile' porque las escriben las interrupciones y las lee el main.
- * --------------------------------------------------------------------------- */
+/* Globales. volatile = las tocan las interrupciones */
 static XScuGic gic;
 static XTmrCtr timer0;
 static XTmrCtr timer1;
@@ -210,10 +174,7 @@ static volatile u32 cuenta_int_t0 = 0;
 static volatile u32 cuenta_int_t1 = 0;
 static volatile Sensores sensores;           /* lo llena el Timer 1 */
 
-/* Pico del microfono (|mic - reposo|) desde la ultima vez que el juego lo miro.
- * El Timer 1 (200 Hz) lo sube; detectar_aleteo() (30 Hz) lo lee y lo pone en 0.
- * Es una variable aparte (y no un campo de Sensores) porque detectar_aleteo()
- * recibe los sensores como 'const'. */
+/* pico del mic desde el ultimo tick: lo sube el Timer 1, lo lee detectar_aleteo() */
 static volatile int mic_pico = 0;
 static int mic_reposo = MIC_REPOSO_DEF;      /* se mide en calibrar_mic() */
 
@@ -227,6 +188,8 @@ static volatile u8  bandera_segundo = 0;   /* paso 1 s */
 
 static Musica musica;                      /* IP axi_musica */
 static u8     cancion_menu = CANCION_MENU; /* la elige el usuario por UART */
+static u8     joy_suelto = 1;              /* AC3: joystick volvio al centro */
+static const char *nombres_dif[3] = { "FACIL", "NORMAL", "DIFICIL" };
 static u32 cuenta_int_luz = 0;    /* interrupciones de luz desde el encendido        */
 static u16 opt_leido_config = 0;  /* registros del OPT3001 leidos de vuelta          */
 static u16 opt_leido_bajo   = 0;
@@ -318,6 +281,7 @@ int main(void)
     cancion_menu = musica.cancion;
 
     juego_reiniciar(&juego);
+    juego.dificultad = 1;              /* AC3: parte en NORMAL */
     juego.estado = ESTADO_MENU;
     dibujar_menu(&juego);
 
@@ -356,28 +320,39 @@ int main(void)
         switch (juego.estado) {   /* AC1: maquina de estados */
 
         case ESTADO_MENU:
-            musica_poner(&musica, cancion_menu);
+            musica_poner(&musica, juego.modo_noche ? CANCION_NOCHE : cancion_menu);
             /* Valores en vivo en el menu (AO1) y por UART (calibracion) */
             if ((ticks % 10) == 0) {
                 dibujar_diagnostico(&sensores);
 #if DEPURACION_UART
-                xil_printf("mic=%d acx=%d acy=%d acz=%d luz_raw=0x%04x temp=%d\r\n",
+                xil_printf("mic=%d acx=%d acy=%d acz=%d joy=%d luz_raw=0x%04x temp=%d\r\n",
                            sensores.mic, sensores.acx, sensores.acy, sensores.acz,
-                           sensores.luz_raw, sensores.temp);
+                           sensores.joy_x, sensores.luz_raw, sensores.temp);
 #endif
             }
-            /* Empieza con un aplauso. TODO: aceptar tambien joystick/boton */
+            /* AC3: mover el joystick cambia la dificultad (una vez por empujon) */
+            if (abs(sensores.joy_x - JOY_CENTRO) > JOY_UMBRAL) {
+                if (joy_suelto) {
+                    juego.dificultad = (juego.dificultad + 1) % 3;
+                    joy_suelto = 0;
+                    dibujar_menu(&juego);
+                }
+            } else {
+                joy_suelto = 1;
+            }
+            /* Empieza con un aplauso */
             if (detectar_aleteo(&sensores)) {
                 /* semilla aleatoria: el valor del timer en el instante del aplauso */
                 srand((unsigned int)XTmrCtr_GetValue(&timer1, 0));
                 juego_reiniciar(&juego);          /* deja redibujar = 1 */
+                juego.temp_inicio = sensores.temp;   /* AC3 */
                 juego.estado = ESTADO_JUGANDO;
             }
             break;
 
         case ESTADO_JUGANDO: {
             u32 puntaje_antes = juego.puntaje;
-            musica_poner(&musica, juego.modo_noche ? CANCION_NOCHE : CANCION_JUEGO);
+            musica_poner(&musica, CANCION_NADA);     /* jugando: solo bips */
             juego_actualizar(&juego, &sensores);
             if (juego.puntaje != puntaje_antes) musica_bip(&musica);   /* punto */
             if (juego_hay_choque(&juego)) {
@@ -620,10 +595,8 @@ static void leer_sensores_adc(volatile Sensores *s)
     if (desv > mic_pico) mic_pico = desv;
 }
 
-/* Devuelve 1 si hubo un aplauso/soplido desde la ultima llamada.
- * Se debe llamar UNA vez por tick del juego en todos los estados: cada llamada
- * consume el pico acumulado. Antirrebote: tras detectar, ignora ALETEO_BLOQUEO
- * ticks para que un aplauso no cuente dos veces. */
+/* 1 si hubo aplauso. Llamar una vez por tick. Despues de uno, espera
+ * ALETEO_BLOQUEO ticks para no contarlo dos veces */
 static int detectar_aleteo(const volatile Sensores *s)
 {
     static u8 bloqueo = 0;
@@ -633,6 +606,8 @@ static int detectar_aleteo(const volatile Sensores *s)
     if (desv < 0) desv = -desv;
     if (desv > pico) pico = desv;
     mic_pico = 0;                        /* consumido */
+
+    if (musica_ocupada(&musica)) return 0;   /* el mic escucha al buzzer */
 
     if (bloqueo > 0) {
         bloqueo--;
@@ -673,13 +648,14 @@ static void juego_reiniciar(Juego *j)
         j->tubos[i].x_ant   = j->tubos[i].x;
         j->tubos[i].hueco_y = hueco_aleatorio();
         j->tubos[i].contado = 0;
+        j->tubos[i].alto    = HUECO_ALTO;
     }
 }
 
 static void juego_actualizar(Juego *j, const volatile Sensores *s)
 {
     int i;
-    int vel_tubos = VELOCIDAD_TUBOS;
+    int vel_tubos = VELOCIDAD_TUBOS - 1 + j->dificultad;   /* AC3: 1, 2 o 3 px */
     int inclinacion = s->acx - ACEL_REPOSO;   /* CALIBRAR: puede ser acy */
 
     /* --- Pajaro: gravedad, aleteo y limites --------------------------------- */
@@ -713,6 +689,8 @@ static void juego_actualizar(Juego *j, const volatile Sensores *s)
             t->x      += N_TUBOS * SEPARACION_TUBOS;    /* vuelve detras del ultimo */
             t->hueco_y = hueco_aleatorio();
             t->contado = 0;
+            /* AC3: con calor los tubos nuevos salen con el hueco mas chico */
+            t->alto = (s->temp >= j->temp_inicio + TEMP_CALOR) ? HUECO_CALOR : HUECO_ALTO;
         }
         if (!t->contado && (t->x + TUBO_ANCHO) < PAJARO_X) {   /* paso al pajaro */
             t->contado = 1;
@@ -739,17 +717,14 @@ static int juego_hay_choque(const Juego *j)
         int tx0 = t->x;
         int tx1 = t->x + TUBO_ANCHO;
         if (px1 > tx0 && px0 < tx1) {                         /* coinciden en x */
-            if (py0 < t->hueco_y || py1 > t->hueco_y + HUECO_ALTO)
+            if (py0 < t->hueco_y || py1 > t->hueco_y + t->alto)
                 return 1;                                     /* fuera del hueco */
         }
     }
     return 0;
 }
 
-/* Lo dispara la interrupcion del OPT3001 (sensor tapado/destapado).
- * Cada evento alterna entre modo dia y noche y cambia la ventana del sensor:
- * el limite que acaba de saltar se reemplaza por el opuesto (histeresis), asi
- * el INT no se repite mientras la luz siga igual. */
+/* Interrupcion de luz: cambia dia/noche y da vuelta la ventana del sensor */
 static void manejar_evento_luz(Juego *j)
 {
     u16 config = 0, raw = 0;
@@ -778,9 +753,7 @@ static void manejar_evento_luz(Juego *j)
 }
 
 /* =============================================================================
- *  Dibujo en el LCD (AO1)
- *  El LCD es lento por SPI: NO hacer LCD_Clear() en cada frame. Borrar solo lo
- *  que se movio (posicion anterior) con el color del fondo y dibujar lo nuevo.
+ *  Dibujo (AO1). El LCD es lento: solo se repinta lo que se mueve
  * ============================================================================= */
 
 static COLOR color_cielo(const Juego *j)
@@ -788,11 +761,7 @@ static COLOR color_cielo(const Juego *j)
     return j->modo_noche ? COLOR_CIELO_NOCHE : COLOR_CIELO_DIA;
 }
 
-/* Rectangulo relleno con coordenadas INCLUSIVAS, recortado a la pantalla.
- * Usa LCD_SetArealColor (relleno en rafaga, mucho mas rapido que GUI_DrawRectangle).
- * VERIFICAR en LCD_Driver.c: en el driver de Waveshare el final de LCD_SetArealColor
- * es EXCLUSIVO (por eso se pasa x1+1, y1+1). Si en esta version fuera inclusivo,
- * quitar los "+ 1" de abajo: es el unico lugar donde se usa. */
+/* rectangulo relleno, x1 y y1 incluidos (LCD_SetArealColor no los incluye) */
 static void pintar_rect(int x0, int y0, int x1, int y1, COLOR color)
 {
     if (x0 < 0) x0 = 0;
@@ -807,7 +776,7 @@ static void pintar_rect(int x0, int y0, int x1, int y1, COLOR color)
 static void pintar_columnas_tubo(const Tubo *t, int x0, int x1)
 {
     pintar_rect(x0, HUD_ALTO, x1, t->hueco_y - 1, COLOR_TUBO);
-    pintar_rect(x0, t->hueco_y + HUECO_ALTO, x1, PANTALLA_ALTO - 1, COLOR_TUBO);
+    pintar_rect(x0, t->hueco_y + t->alto, x1, PANTALLA_ALTO - 1, COLOR_TUBO);
 }
 
 /* Franja superior: puntaje y temperatura (AO1). Se repinta entera: es chica. */
@@ -816,15 +785,13 @@ static void dibujar_hud(u32 puntaje, int temp)
     pintar_rect(0, 0, PANTALLA_ANCHO - 1, HUD_ALTO - 1, BLACK);
     GUI_DisString_EN(2, 1, "Pts:", &Font12, BLACK, WHITE);
     GUI_DisNum(34, 1, (int32_t)puntaje, &Font12, BLACK, WHITE);
-    GUI_DisNum(90, 1, (int32_t)temp, &Font12, BLACK, YELLOW);
-    GUI_DisString_EN(112, 1, "C", &Font12, BLACK, YELLOW);
+    COLOR c = (temp >= juego.temp_inicio + TEMP_CALOR) ? RED : YELLOW;   /* AC3: rojo = calor */
+    GUI_DisNum(90, 1, (int32_t)temp, &Font12, BLACK, c);
+    GUI_DisString_EN(112, 1, "C", &Font12, BLACK, c);
 }
 
-/* Valores en vivo en la parte baja del menu (AO1): microfono, acelerometro,
- * luz (lux) y temperatura. Sirve tambien para calibrar sin la UART.
- * Las lineas 4 a 7 son ademas la evidencia de AO1 y AO2 en pantalla: modo
- * dia/noche, interrupciones por segundo de cada timer, registros del OPT3001
- * leidos de vuelta y cuantas interrupciones de luz llegaron. */
+/* Abajo del menu: sensores en vivo, modo, int/s y registros del OPT3001
+ * (evidencia de AO1 y AO2, y sirve para calibrar) */
 static void dibujar_diagnostico(const volatile Sensores *s)
 {
     char buf[26];
@@ -873,8 +840,9 @@ static void dibujar_menu(const Juego *j)
 {
     LCD_Clear(COLOR_CIELO_DIA);
     GUI_DisString_EN(8, 4, "FLAPPY VOZ", &Font16, COLOR_CIELO_DIA, BLACK);
-    GUI_DisString_EN(14, 22, "Aplaude para", &Font12, COLOR_CIELO_DIA, BLACK);
-    GUI_DisString_EN(30, 34, "empezar", &Font12, COLOR_CIELO_DIA, BLACK);
+    GUI_DisString_EN(4, 22, "Aplaude: jugar", &Font12, COLOR_CIELO_DIA, BLACK);
+    GUI_DisString_EN(4, 34, "Joy:", &Font12, COLOR_CIELO_DIA, BLACK);     /* AC3 */
+    GUI_DisString_EN(40, 34, nombres_dif[j->dificultad], &Font12, COLOR_CIELO_DIA, BLACK);
     GUI_DisString_EN(14, 46, "Record:", &Font12, COLOR_CIELO_DIA, BLACK);
     GUI_DisNum(76, 46, (int32_t)j->record, &Font12, COLOR_CIELO_DIA, BLACK);
 
@@ -882,13 +850,8 @@ static void dibujar_menu(const Juego *j)
     dibujar_diagnostico(&sensores);
 }
 
-/* Redibujo incremental. Si j->redibujar == 1 (inicio de partida o cambio de
- * dia/noche) repinta todo el fondo; si no, solo toca lo que se movio:
- *   - tubos: borra la franja que quedo vacia a la derecha y pinta la nueva a la
- *     izquierda (el ancho de la franja es cuanto se movio el tubo);
- *   - pajaro: borra su posicion anterior y lo pinta en la nueva;
- *   - HUD: solo cuando cambia el puntaje o la temperatura.
- * Orden: tubos -> pajaro -> HUD, para que el pajaro quede encima. */
+/* Dibuja un tick. Si redibujar = 1 pinta todo el fondo; si no, solo
+ * tubos (franja nueva y vieja), pajaro y HUD si cambio */
 static void dibujar_juego(const Juego *j)
 {
     static u32 hud_puntaje = 0;

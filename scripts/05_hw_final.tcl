@@ -28,6 +28,8 @@ if {[llength [get_bd_cells -quiet axi_musica_0]] > 0} {
 delete_bd_objs [get_bd_nets -of_objects [get_bd_cells BUZZER_0]]
 delete_bd_objs [get_bd_cells BUZZER_0]
 delete_bd_objs [get_bd_ports {clk BTN0 BTN1 BTN_JY LEDS}]
+# BUZZER.vhd ya no lo usa nadie
+if {[llength [get_files -quiet BUZZER.vhd]] > 0} { remove_files [get_files BUZZER.vhd] }
 
 # --- IP de musica -----------------------------------------------------------------
 create_bd_cell -type ip -vlnv xilinx.com:user:axi_musica:1.0 axi_musica_0

@@ -21,6 +21,7 @@ if exist "%~dp0vivado" (
 if not exist "%~dp0logs" mkdir "%~dp0logs"
 cd /d "%~dp0logs"
 call "%XIL%\Vivado\2020.1\bin\vivado.bat" -mode batch -source "%~dp0scripts\01_crear_proyecto.tcl" || goto :fallo
+call "%XIL%\Vivado\2020.1\bin\vivado.bat" -mode batch -source "%~dp0scripts\05_hw_final.tcl" || goto :fallo
 call "%XIL%\Vivado\2020.1\bin\vivado.bat" -mode batch -source "%~dp0scripts\03_build.tcl" || goto :fallo
 echo.
 echo Listo: vivado\P2_SEP.xpr y hw\P2_SEP.xsa

@@ -8,48 +8,47 @@ micrófono detecta un aplauso o un soplido; la inclinación de la placa (aceler�
 cambia la velocidad y tapar el sensor de luz activa un modo noche. El buzzer toca música
 generada por un IP Core propio.
 
-## Estado
+## Estado (2-dic-2026)
 
 | Parte | Estado |
 | :--- | :--- |
-| Vivado: plantilla del curso + 2 AXI Timer + interrupción del sensor de luz | Listo. Bitstream generado, sin advertencias críticas, timing cumplido en los dos relojes (WNS +2,45 ns) |
-| Hardware exportado (`hw/P2_SEP.xsa`, con bitstream) | Listo |
-| Vitis: plataforma y aplicación | Listo. Compila sin errores ni warnings |
-| `vitis_src/main.c` | Juego v1 completo (menú, juego, game over). El menú muestra en pantalla la evidencia de AO1 y AO2: interrupciones por segundo de cada timer, modo día/noche, contador de interrupciones de luz y los registros 0x01/0x02/0x03 del OPT3001 leídos de vuelta. Compila sin warnings |
-| Pruebas en la Zybo | Pendiente: probar y ajustar los valores marcados `CALIBRAR` |
-| Diagrama del avance | Listo: `docs/diagrama_avance.drawio` (falta número de grupo y exportar a PDF) |
+| Vivado | Hardware final: `axi_musica` + VIO + System ILA, sin `BUZZER_0`. WNS +1,300 ns; 26,4 % LUT, 18,0 % FF, 5 % BRAM; 1,566 W |
+| IP `axi_musica` | Testbench `sim/tb_axi_musica.vhd`: 5 de 5 pruebas OK (`scripts/sim_axi_musica.bat`) |
+| Vitis | Plataforma con `xilffs` (SD). Compila sin warnings |
+| Placa | AO1, AO2, AO3, AC6, AC7 y el ILA probados en la Zybo. AC3 y el arreglo de aplausos falsos compilan pero no se han probado |
+| Boot | `boot/BOOT.bin` generado; falta grabarlo (`boot/grabar_qspi.bat`) |
+| Diagrama final | `docs/diagrama_final.drawio` y `.png` |
+| Informe | `docs/informe/informe.tex`: buscar `\pend` (lo que falta) |
 
 ## Actividades del enunciado
 
 | Actividad | Implementación | Estado |
 | :--- | :--- | :--- |
-| AO1 · LCD + 3 sensores + 2 registros | LCD con el juego; micrófono, acelerómetro, luz y temperatura; límites 0x02/0x03 y config 0x01 del OPT3001 | Código listo, sin probar |
-| AO2 · 2 timers + interrupción de luz | `axi_timer_0` (juego, 30 Hz), `axi_timer_1` (muestreo ADC, 200 Hz), INT del OPT3001 en `axi_gpio_luz` | Código listo, sin probar |
-| AO3 · IP Core configurado por UART | IP de música con registros AXI para el buzzer | Pendiente |
-| AC1 · Máquina de estados | Menú → juego → game over | Listo, sin probar |
-| AC2 · structs, punteros, macros | `Juego`, `Pajaro`, `Tubo[]`, `Sensores` | Listo |
-| AC3 · 2 periféricos extra | Joystick + temperatura o LED RGB | Pendiente |
-| AC4 · Boot | `BOOT.bin` en QSPI | Pendiente |
-| AC5 · ILA y VIO | Sobre el AXI del IP de música o el SPI del ADC | Pendiente |
-| AC6 · Música | Canciones de menú, juego y game over | Pendiente |
-| AC7 · SD | Récord guardado en la SD | Pendiente |
+| AO1 · LCD + 3 sensores + 2 registros | Juego en el LCD; mic, acelerómetro y luz; regs 0x01/0x02/0x03 del OPT3001 escritos y leídos de vuelta | Probado |
+| AO2 · 2 timers + interrupción de luz | Timer 0 a 30 Hz, Timer 1 a 200 Hz (medidos 30 y 200 exactos), INT del OPT3001 | Probado |
+| AO3 · IP por UART | `axi_musica` + `musica_pedir_config_uart(Musica *m)`, espera 5 s una tecla | Probado |
+| AC1 · Máquina de estados | Menú → juego → fin | Probado |
+| AC2 · structs, punteros, macros | `Juego`, `Tubo[]`, `Sensores`, `Musica`, funciones con punteros | Listo |
+| AC3 · joystick + temperatura | Joystick cambia la dificultad; con 2 °C más el hueco baja de 40 a 30 px | **Sin probar** |
+| AC4 · Boot QSPI | `boot/BOOT.bin` (FSBL + bit + elf) | **Falta grabar y probar** |
+| AC5 · ILA y VIO | ILA capturado (escritura a PERIODO, 3 ciclos). VIO | **Falta probar el VIO** |
+| AC6 · Música | Melodía en menú y fin, bip por punto; el mic se ignora mientras suena | **Falta probar con sonido** |
+| AC7 · SD | `record.txt` en la microSD (FAT32) | Lee y guarda; **falta probar apagar y prender** |
 
-## Pendiente para el avance
+## Checklist con la placa (necesita manos y oídos)
 
-1. Cargar la plantilla sin cambios en la Zybo y confirmar que el LCD y los sensores responden.
-2. Cargar `main.c` y revisar por UART que:
-   - los registros del OPT3001 se leen de vuelta con los valores escritos;
-   - los dos timers interrumpen;
-   - tapar el sensor de luz genera la interrupción (si no llega nunca, revisar el
-     pull-up del pin INT y, si falta, agregar `PULLUP true` a U15 en el `.xdc`).
-3. Medir valores reales: micrófono en silencio y con aplauso, lux con el sensor
-   destapado y tapado, acelerómetro plano e inclinado.
-4. Ajustar en `main.c` las constantes marcadas `CALIBRAR` con esos valores.
-5. En el menú, comprobar la evidencia en pantalla: `Int/s T0:~30 T1:~200`; al tapar el
-   sensor, `Modo` pasa a `NOCHE`, `IntLuz` sube y `R2/R3` cambian a los límites de
-   noche. Si `T0` marca más de 30, el dibujo tarda más de 33 ms por frame.
-6. Grabar la demo (video de máximo 5 min) y entregar un PDF con el diagrama y el link
-   público al video.
+1. Cargar desde Vitis y escuchar: el menú toca una vez y se calla. Aplaudir: ¿parte el juego?
+   ¿Hay aplausos falsos con el bip? (consola: líneas `Aleteo`).
+2. Calibrar: `MIC_UMBRAL` con aplausos, `ACEL_REPOSO`/`ACEL_UMBRAL` con la placa plana e
+   inclinada, `JOY_CENTRO` con el joystick suelto (consola: `joy=`).
+3. AC3: mover el joystick en el menú (cambia FACIL/NORMAL/DIFICIL); calentar el TMP006 con
+   el dedo durante la partida (temperatura en rojo, huecos más chicos).
+4. AC7: batir el récord, apagar y prender: el récord se mantiene.
+5. AC5: en Vivado, Hardware Manager con el juego corriendo: VIO `probe_out0 = 1` silencia;
+   leer `nota_actual` (cambia con cada nota). Captura para el informe.
+6. Debug: captura de Vitis con breakpoint en `handler_luz` (pila y variables).
+7. AC4: `boot/grabar_qspi.bat`, apagar, JP5 en QSPI, encender sin PC.
+8. Grabar el video (5–15 min, sin personas).
 
 ## Cómo trabajar
 

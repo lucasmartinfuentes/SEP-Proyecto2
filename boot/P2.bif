@@ -1,0 +1,7 @@
+//arch = zynq; split = false; format = BIN
+the_ROM_image:
+{
+	[bootloader]../vitis/P2_plat/export/P2_plat/sw/P2_plat/boot/fsbl.elf
+	../vitis/P2_plat/export/P2_plat/hw/P2_SEP.bit
+	../vitis/P2_app/Debug/P2_app.elf
+}
