@@ -41,6 +41,9 @@
 #include "LCD_GUI.h"
 #include "ADC.h"
 #include "I2C.h"
+#include "record_sd.h"
+#include "musica.h"
+#include "sleep.h"
 
 /* ---------------------------------------------------------------------------
  *  Instancias que viven en los drivers de la plantilla
@@ -218,8 +221,12 @@ static Juego juego;
 
 /* Evidencia de AO1 y AO2 en la PANTALLA (no solo por UART). Las escribe el main
  * (no las interrupciones), por eso no son volatile. Se muestran en el menu. */
-static u32 int_por_seg_t0 = 0;    /* interrupciones del Timer 0 en el ultimo segundo */
-static u32 int_por_seg_t1 = 0;    /* interrupciones del Timer 1 en el ultimo segundo */
+static volatile u32 int_por_seg_t0 = 0;    /* int del Timer 0 en el ultimo segundo */
+static volatile u32 int_por_seg_t1 = 0;    /* int del Timer 1 en el ultimo segundo */
+static volatile u8  bandera_segundo = 0;   /* paso 1 s */
+
+static Musica musica;                      /* IP axi_musica */
+static u8     cancion_menu = CANCION_MENU; /* la elige el usuario por UART */
 static u32 cuenta_int_luz = 0;    /* interrupciones de luz desde el encendido        */
 static u16 opt_leido_config = 0;  /* registros del OPT3001 leidos de vuelta          */
 static u16 opt_leido_bajo   = 0;
@@ -282,8 +289,17 @@ int main(void)
     if (init_interrupciones(&gic, &timer0, &timer1, &gpio_luz) != XST_SUCCESS)
         return XST_FAILURE;
 
-    /* AO1: escribir registros del OPT3001 y leerlos de vuelta (evidencia) */
-    if (opt3001_configurar(OPT_CONFIG, OPT_UMBRAL_BAJO, OPT_UMBRAL_ALTO) != XST_SUCCESS)
+    /* AO1: escribir registros del OPT3001 y leerlos de vuelta (evidencia).
+     * 3 intentos: recien programada la placa el I2C a veces no responde */
+    int intento, ok = XST_FAILURE;
+    u8 basura;
+    for (intento = 0x08; intento < 0x78; intento++)   /* despertar el bus: leer cada direccion */
+        XIic_Recv(iic.BaseAddress, intento, &basura, 1, XIIC_STOP);
+    for (intento = 0; intento < 3 && ok != XST_SUCCESS; intento++) {
+        ok = opt3001_configurar(OPT_CONFIG, OPT_UMBRAL_BAJO, OPT_UMBRAL_ALTO);
+        if (ok != XST_SUCCESS) usleep(500000);
+    }
+    if (ok != XST_SUCCESS)
         xil_printf("OPT3001: fallo la configuracion\r\n");
 
     /* Nivel de silencio del microfono (antes de arrancar los timers, para que el
@@ -291,10 +307,15 @@ int main(void)
     calibrar_mic(&mic_reposo);
     xil_printf("Microfono en reposo (promedio): %d\r\n", mic_reposo);
 
-    /* TODO: AO3 -- aca va la configuracion del IP de musica por UART
-     *   (pedir tempo/volumen/cancion con scanf o inbyte y escribirlo en los
-     *   registros del IP con una funcion que reciba punteros). Todavia no existe
-     *   el IP con AXI: el BUZZER de la plantilla es un modulo sin AXI. */
+    /* AC7: record guardado en la SD */
+    if (record_iniciar() == XST_SUCCESS)
+        record_leer(&juego.record);
+    xil_printf("Record: %d\r\n", (int)juego.record);
+
+    /* AO3: IP de musica, configurado por UART */
+    if (musica_init(&musica, XPAR_AXI_MUSICA_0_S00_AXI_BASEADDR) == XST_SUCCESS)
+        musica_pedir_config_uart(&musica);
+    cancion_menu = musica.cancion;
 
     juego_reiniciar(&juego);
     juego.estado = ESTADO_MENU;
@@ -315,17 +336,13 @@ int main(void)
         if (!bandera_tick_juego) continue;
         bandera_tick_juego = 0;
         ticks++;
+        musica_tick(&musica);     /* AC6: avanza la melodia */
 
-        /* AO2: una vez por segundo (30 ticks) mostrar cuantas interrupciones llegaron
-         * de cada timer. Se copian y se ponen en 0 para medir cada segundo por separado. */
-        if ((ticks % FREC_JUEGO_HZ) == 0) {
-            u32 n0 = cuenta_int_t0;
-            u32 n1 = cuenta_int_t1;
-            cuenta_int_t0 = 0;
-            cuenta_int_t1 = 0;
-            int_por_seg_t0 = n0;          /* para mostrarlos en la pantalla */
-            int_por_seg_t1 = n1;
-            xil_printf("Interrupciones/s: Timer0=%d Timer1=%d\r\n", (int)n0, (int)n1);
+        /* AO2: int/s (el segundo lo cierra handler_timers) */
+        if (bandera_segundo) {
+            bandera_segundo = 0;
+            xil_printf("Interrupciones/s: Timer0=%d Timer1=%d\r\n",
+                       (int)int_por_seg_t0, (int)int_por_seg_t1);
         }
 
         /* I2C es lento: leer luz y temperatura solo 3 veces por segundo */
@@ -339,6 +356,7 @@ int main(void)
         switch (juego.estado) {   /* AC1: maquina de estados */
 
         case ESTADO_MENU:
+            musica_poner(&musica, cancion_menu);
             /* Valores en vivo en el menu (AO1) y por UART (calibracion) */
             if ((ticks % 10) == 0) {
                 dibujar_diagnostico(&sensores);
@@ -357,21 +375,28 @@ int main(void)
             }
             break;
 
-        case ESTADO_JUGANDO:
+        case ESTADO_JUGANDO: {
+            u32 puntaje_antes = juego.puntaje;
+            musica_poner(&musica, juego.modo_noche ? CANCION_NOCHE : CANCION_JUEGO);
             juego_actualizar(&juego, &sensores);
+            if (juego.puntaje != puntaje_antes) musica_bip(&musica);   /* punto */
             if (juego_hay_choque(&juego)) {
-                if (juego.puntaje > juego.record) juego.record = juego.puntaje;
+                if (juego.puntaje > juego.record) {
+                    juego.record = juego.puntaje;
+                    record_guardar(juego.record);     /* AC7 */
+                }
                 juego.estado = ESTADO_GAME_OVER;
                 juego.ticks_estado = 0;
                 dibujar_game_over(&juego);
-                /* TODO: AC6 cambiar la musica; AC7 guardar record en SD */
             } else {
                 dibujar_juego(&juego);
                 juego.redibujar = 0;              /* el fondo ya quedo pintado */
             }
             break;
+        }
 
         case ESTADO_GAME_OVER:
+            musica_poner(&musica, CANCION_FIN);
             /* Vuelve al menu con un aplauso, pero solo tras una espera corta para
              * que el mismo ruido que causo el choque no cuente. detectar_aleteo()
              * va primero para que consuma el pico del microfono en cada tick. */
@@ -506,6 +531,13 @@ static void handler_timers(void *ref, u8 n_contador)
     } else if (ref == &timer1) {
         leer_sensores_adc(&sensores);      /* Timer 1: muestreo del ADC */
         cuenta_int_t1++;
+        if (cuenta_int_t1 >= FREC_SENSORES_HZ) {   /* 200 int = 1 s */
+            int_por_seg_t0 = cuenta_int_t0;
+            int_por_seg_t1 = cuenta_int_t1;
+            cuenta_int_t0 = 0;
+            cuenta_int_t1 = 0;
+            bandera_segundo = 1;
+        }
     }
 }
 

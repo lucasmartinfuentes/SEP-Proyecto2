@@ -1,7 +1,7 @@
 --Copyright 1986-2020 Xilinx, Inc. All Rights Reserved.
 ----------------------------------------------------------------------------------
 --Tool Version: Vivado v.2020.1 (win64) Build 2902540 Wed May 27 19:54:49 MDT 2020
---Date        : Wed Nov 18 03:51:08 2026
+--Date        : Wed Dec  2 01:10:55 2026
 --Host        : LA_NAVE running 64-bit major release  (build 9200)
 --Command     : generate_target DEMO_wrapper.bd
 --Design      : DEMO_wrapper
@@ -13,9 +13,6 @@ library UNISIM;
 use UNISIM.VCOMPONENTS.ALL;
 entity DEMO_wrapper is
   port (
-    BTN0 : in STD_LOGIC;
-    BTN1 : in STD_LOGIC;
-    BTN_JY : in STD_LOGIC;
     BUZZER_PWM : out STD_LOGIC;
     CS : out STD_LOGIC_VECTOR ( 0 to 0 );
     DDR_addr : inout STD_LOGIC_VECTOR ( 14 downto 0 );
@@ -39,12 +36,10 @@ entity DEMO_wrapper is
     FIXED_IO_ps_clk : inout STD_LOGIC;
     FIXED_IO_ps_porb : inout STD_LOGIC;
     FIXED_IO_ps_srstb : inout STD_LOGIC;
-    LEDS : out STD_LOGIC_VECTOR ( 3 downto 0 );
     MOSI : out STD_LOGIC;
     RST_tri_o : out STD_LOGIC_VECTOR ( 0 to 0 );
     RS_tri_o : out STD_LOGIC_VECTOR ( 0 to 0 );
     SCLK : out STD_LOGIC;
-    clk : in STD_LOGIC;
     iic_rtl_scl_io : inout STD_LOGIC;
     iic_rtl_sda_io : inout STD_LOGIC;
     interrupt_luz_tri_i : in STD_LOGIC_VECTOR ( 0 to 0 );
@@ -61,11 +56,6 @@ architecture STRUCTURE of DEMO_wrapper is
     MOSI : out STD_LOGIC;
     SCLK : out STD_LOGIC;
     CS : out STD_LOGIC_VECTOR ( 0 to 0 );
-    clk : in STD_LOGIC;
-    BTN_JY : in STD_LOGIC;
-    BTN0 : in STD_LOGIC;
-    BTN1 : in STD_LOGIC;
-    LEDS : out STD_LOGIC_VECTOR ( 3 downto 0 );
     BUZZER_PWM : out STD_LOGIC;
     interrupt_luz_tri_i : in STD_LOGIC_VECTOR ( 0 to 0 );
     iic_rtl_scl_i : in STD_LOGIC;
@@ -141,9 +131,6 @@ architecture STRUCTURE of DEMO_wrapper is
 begin
 DEMO_i: component DEMO
      port map (
-      BTN0 => BTN0,
-      BTN1 => BTN1,
-      BTN_JY => BTN_JY,
       BUZZER_PWM => BUZZER_PWM,
       CS(0) => CS(0),
       DDR_addr(14 downto 0) => DDR_addr(14 downto 0),
@@ -167,12 +154,10 @@ DEMO_i: component DEMO
       FIXED_IO_ps_clk => FIXED_IO_ps_clk,
       FIXED_IO_ps_porb => FIXED_IO_ps_porb,
       FIXED_IO_ps_srstb => FIXED_IO_ps_srstb,
-      LEDS(3 downto 0) => LEDS(3 downto 0),
       MOSI => MOSI,
       RST_tri_o(0) => RST_tri_o(0),
       RS_tri_o(0) => RS_tri_o(0),
       SCLK => SCLK,
-      clk => clk,
       iic_rtl_scl_i => iic_rtl_scl_i,
       iic_rtl_scl_o => iic_rtl_scl_o,
       iic_rtl_scl_t => iic_rtl_scl_t,

@@ -27,6 +27,10 @@ if {[file exists $WS]}   { error "$WS ya existe. Borrelo antes de regenerar el w
 setws $WS
 
 platform create -name P2_plat -hw $XSA -proc ps7_cortexa9_0 -os standalone
+# AC7: libreria de la microSD (FatFs de Xilinx)
+domain active standalone_domain
+bsp setlib -name xilffs
+bsp regenerate
 platform generate
 
 app create -name P2_app -platform P2_plat -domain standalone_domain -template {Hello World}
