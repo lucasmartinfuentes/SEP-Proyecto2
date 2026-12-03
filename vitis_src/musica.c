@@ -25,12 +25,16 @@ u32 canciones[2][LARGO] = {
     /* fin */  {DO5, SOL4, MI4, DO4, SIL, SIL, SIL, SIL, SIL, SIL, SIL, SIL, SIL, SIL, SIL, SIL},
 };
 
-/* espera una tecla hasta ms milisegundos. 0 si no llego nada */
+/* espera una tecla hasta ms milisegundos. 0 si no llego nada.
+ * ignora los Enter (\r \n), como en AYUD09 */
 char esperar_tecla(int ms)
 {
+    char c;
     while (ms > 0) {
-        if (XUartPs_IsReceiveData(STDIN_BASEADDRESS))
-            return inbyte();
+        if (XUartPs_IsReceiveData(STDIN_BASEADDRESS)) {
+            c = inbyte();
+            if (c != '\r' && c != '\n') return c;
+        }
         usleep(1000);
         ms--;
     }
