@@ -2,11 +2,7 @@ library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 
--- =============================================================================
---  axi_musica (top del IP). Grupo 9 · IEE2463 SEP · Proyecto 2.
---  Plantilla generada por Vivado (LAB03); el grupo solo agrego los 3 puertos de
---  usuario (BUZZER_PWM) y lo pasa al modulo S00_AXI, donde esta la logica (ver ese archivo).
--- =============================================================================
+-- axi_musica (top). Plantilla de Vivado; solo se agrego el puerto BUZZER_PWM.
 entity axi_musica_v1_0 is
 	generic (
 		-- Users to add parameters here

@@ -95,10 +95,10 @@ los integrantes; este archivo es la versión completa para la IA.
 | :--- | :--- | :--- |
 | AO1 | LCD con el juego; mic (aleteo), acelerómetro (velocidad), luz (modo noche); registros 0x01/0x02/0x03 del OPT3001 escritos y leídos de vuelta | Probado |
 | AO2 | Timer 0 a 30 Hz (tick), Timer 1 a 200 Hz (ADC), INT del OPT3001 por `axi_gpio_luz` | Probado: 30 y 200 int/s exactos |
-| AO3 | IP `axi_musica` + `musica_pedir_config_uart(Musica *m)` (volumen, tempo, canción, con 5 s de espera) | Probado: ID correcto, consola contestada, escritura vista en el ILA |
+| AO3 | IP `axi_musica` + `musica_pedir_config_uart(Musica *m)` (volumen y tempo, con 5 s de espera) | Probado: ID correcto, consola contestada, escritura vista en el ILA |
 | AC1 | MENÚ → JUGANDO → FIN → MENÚ | Probado |
 | AC2 | `Juego`, `Pajaro`, `Tubo[3]`, `Sensores`, `Musica`, funciones con punteros, macros | Listo |
-| AC6 | Melodía en menú y fin (suenan una vez), bip por punto, melodía de noche en el menú | Suena (notas medidas con < 0,2 % de error). **Falta probar con sonido que el arreglo de aplausos falsos funciona** |
+| AC6 | Melodía en menú y fin (suenan una vez), bip por punto | Suena (notas medidas con < 0,2 % de error). **Falta probar con sonido que el arreglo de aplausos falsos funciona** |
 | AC7 | `record.txt` en la microSD (FAT32) con `xilffs` | Probado: el récord sobrevive a apagar y prender |
 
 Hardware: bitstream con `axi_musica` + System ILA (sin `BUZZER_0`, sin VIO). Informe con
@@ -458,12 +458,12 @@ plantilla: `LCD_GUI.h` y `Delay.c` (sección 12). El resto (`LCD_*`, `ADC`, `I2C
   puntaje, record, modo_noche, redibujar, ticks_estado}`, `enum EstadoJuego`.
 - Globales `volatile`: `bandera_tick_juego`, `bandera_evento_luz`, `bandera_segundo`,
   `cuenta_int_t0/t1`, `int_por_seg_t0/t1`, `mic_pico`, `sensores`. Además `juego`,
-  `musica`, `cancion_menu`.
+  `musica`. Sin `static` ni `const`: se prefirió lo simple.
 - Constantes importantes: `FREC_JUEGO_HZ 30`, `FREC_SENSORES_HZ 200`, `CARGA_TIMER(hz)`,
   `OPT_CONFIG 0xC410`, `OPT_UMBRAL_BAJO 0x07D0` (20 lux), `OPT_UMBRAL_ALTO_NOCHE 0x1BB8`
   (60 lux), `HUECO_ALTO 40`, `VELOCIDAD_TUBOS 2`, `GRAVEDAD 1`, `IMPULSO_ALETEO -6`,
   `MIC_UMBRAL 150`, `ALETEO_BLOQUEO 6`, `ESPERA_GAME_OVER_TICKS 45`, `ACEL_REPOSO 512`,
-  `ACEL_UMBRAL 60`, `DEPURACION_UART 1`.
+  `ACEL_UMBRAL 60`.
 - Arranque (`main`): `init_perifericos` → `init_gpio_luz` → `init_timers` →
   `init_interrupciones` (XScuGic, IDs 61/62/63) → "despertar" el I2C (una lectura a cada
   dirección 0x08–0x77) + hasta 3 intentos de `opt3001_configurar` → `calibrar_mic` (64
@@ -474,9 +474,9 @@ plantilla: `LCD_GUI.h` y `Delay.c` (sección 12). El resto (`LCD_*`, `ADC`, `I2C
 - Ciclo principal: evento de luz → `manejar_evento_luz` (alterna día/noche y la ventana del
   OPT3001). En cada tick: `musica_tick`, imprime int/s, cada 10 ticks lee luz y
   temperatura por I2C, y `switch (juego.estado)`:
-  - MENU: melodía (`cancion_menu` o `CANCION_NOCHE`), cada 10 ticks `dibujar_diagnostico`
+  - MENU: melodía `CANCION_MENU` (suena una vez), cada 10 ticks `dibujar_diagnostico`
     + línea por UART; un aplauso → `juego_reiniciar` → JUGANDO.
-  - JUGANDO: sin melodía (`CANCION_NADA`), `juego_actualizar`, bip si sube el puntaje,
+  - JUGANDO: sin melodía (la del menú ya terminó), `juego_actualizar`, bip si sube el puntaje,
     choque → guarda récord en SD si se batió → GAME_OVER.
   - GAME_OVER: melodía de fin; tras 1,5 s un aplauso vuelve al MENÚ.
 - `detectar_aleteo`: toma el pico del mic desde el último tick; **si `musica_ocupada()` es
@@ -494,11 +494,11 @@ plantilla: `LCD_GUI.h` y `Delay.c` (sección 12). El resto (`LCD_*`, `ADC`, `I2C
 - `musica_init(Musica *m, u32 base)`: lee el ID (si no es 0x50320009, error), escribe
   volumen y `CTRL = 1`.
 - `musica_pedir_config_uart(Musica *m)`: "apretar una tecla (5 s)"; si llega, pide
-  volumen 0–3, tempo 2–9 (ticks por nota) y canción del menú 0–1 con `leer_numero`
+  volumen 0–3 y tempo 2–9 (ticks por nota) con `leer_numero`
   (una cifra, valida el rango, si no usa el valor por defecto). Usa
   `XUartPs_IsReceiveData(STDIN_BASEADDRESS)` + `inbyte()` (estilo AY9) para no bloquear.
-- `canciones[5][16]` con períodos a 100 MHz (`DO4 382219` … `SOL5 127553`, `SIL 0`):
-  menú, menú2, noche, fin, nada. **Cada canción suena una vez** y queda en silencio.
+- `canciones[2][16]` con períodos a 100 MHz (`DO4 382219` … `SOL5 127553`, `SIL 0`):
+  menú y fin. **Cada canción suena una vez** y queda en silencio.
 - `musica_tick` (30 Hz): bip (SOL5 por 2 ticks) o la nota actual; avanza cada `tempo`
   ticks; escribe PERIODO; cuenta los ticks de silencio.
 - `musica_ocupada`: 1 si suena o se calló hace menos de 3 ticks.

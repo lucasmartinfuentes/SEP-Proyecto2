@@ -1,17 +1,6 @@
--- =============================================================================
---  tb_axi_musica: testbench del IP axi_musica. Grupo 9 · IEE2463 SEP · Proyecto 2.
---
---  Simula al procesador escribiendo y leyendo registros por AXI4-Lite y mide la
---  salida BUZZER_PWM ciclo a ciclo. Pruebas:
---    1. Leer ID (0x0C) -> 0x50320009.
---    2. PERIODO = 100, VOLUMEN = 0, EN = 1 -> periodo 100 ciclos, 50 en alto.
---    3. VOLUMEN = 3                        -> 6 ciclos en alto (100 >> 4).
---    4. EN = 0                             -> sin pulsos.
---  Se usa un periodo de 100 ciclos (1 MHz) en vez de una nota real (~200 000
---  ciclos) para que la simulacion sea corta; la logica es la misma.
---
---  Correr: scripts/sim_axi_musica.bat (o en Vivado: Add Sources > simulation).
--- =============================================================================
+-- tb_axi_musica: testbench del IP. Hace de procesador (escribe y lee registros
+-- por AXI) y cuenta los ciclos en '1' de BUZZER_PWM. Periodo de 100 ciclos para
+-- que sea corto. Correr con scripts/sim_axi_musica.bat
 library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;

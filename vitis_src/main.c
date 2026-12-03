@@ -30,7 +30,7 @@
  * --------------------------------------------------------------------------- */
 extern XGpio gpio0;          /* RS/RST de la pantalla (LCD_Driver.c)     */
 extern XSpi  SpiInstance;    /* SPI 0: pantalla                          */
-extern XSpi  SpiInstance1;   /* SPI 1: ADC (joystick, acelerometro, mic) */
+extern XSpi  SpiInstance1;   /* SPI 1: ADC (acelerometro, mic)            */
 extern XIic  iic;            /* I2C: TMP006 (0x40) y OPT3001 (0x44)      */
 
 /* ---------------------------------------------------------------------------
@@ -103,9 +103,6 @@ extern XIic  iic;            /* I2C: TMP006 (0x40) y OPT3001 (0x44)      */
 #define ACEL_REPOSO          512
 #define ACEL_UMBRAL          60
 
-/* 1 = imprime por UART valores de sensores en el menu y cada aleteo (calibracion) */
-#define DEPURACION_UART      1
-
 #define COLOR_CIELO_DIA      CYAN
 #define COLOR_CIELO_NOCHE    BLACK
 #define COLOR_TUBO           GREEN
@@ -121,15 +118,15 @@ typedef enum {
 } EstadoJuego;
 
 typedef struct {
-    int16_t y;          /* posicion actual (px)                      */
-    int16_t y_ant;      /* posicion del frame anterior (para borrar) */
-    int16_t vel;        /* velocidad vertical (px/tick, + = cae)     */
+    int     y;          /* posicion actual (px)                      */
+    int     y_ant;      /* posicion del frame anterior (para borrar) */
+    int     vel;        /* velocidad vertical (px/tick, + = cae)     */
 } Pajaro;
 
 typedef struct {
-    int16_t x;          /* borde izquierdo (px)                      */
-    int16_t x_ant;      /* x del tick anterior (para borrar)         */
-    int16_t hueco_y;    /* y donde empieza el hueco                  */
+    int     x;          /* borde izquierdo (px)                      */
+    int     x_ant;      /* x del tick anterior (para borrar)         */
+    int     hueco_y;    /* y donde empieza el hueco                  */
     u8      contado;    /* 1 si ya sumo punto                        */
 } Tubo;
 
@@ -152,79 +149,75 @@ typedef struct {
 } Juego;
 
 /* Globales. volatile = las tocan las interrupciones */
-static XScuGic gic;
-static XTmrCtr timer0;
-static XTmrCtr timer1;
-static XGpio   gpio_luz;
+XScuGic gic;
+XTmrCtr timer0;
+XTmrCtr timer1;
+XGpio   gpio_luz;
 
-static volatile u8  bandera_tick_juego = 0;  /* Timer 0             */
-static volatile u8  bandera_evento_luz = 0;  /* INT del OPT3001     */
+volatile u8  bandera_tick_juego = 0;  /* Timer 0             */
+volatile u8  bandera_evento_luz = 0;  /* INT del OPT3001     */
 
-/* Evidencia de AO2: cuantas interrupciones llegaron de cada timer. El main las
- * imprime y las pone en 0 una vez por segundo (deben salir ~30 y ~200). */
-static volatile u32 cuenta_int_t0 = 0;
-static volatile u32 cuenta_int_t1 = 0;
-static volatile Sensores sensores;           /* lo llena el Timer 1 */
+/* cuenta de interrupciones de cada timer (AO2) */
+volatile u32 cuenta_int_t0 = 0;
+volatile u32 cuenta_int_t1 = 0;
+volatile Sensores sensores;           /* lo llena el Timer 1 */
 
 /* pico del mic desde el ultimo tick: lo sube el Timer 1, lo lee detectar_aleteo() */
-static volatile int mic_pico = 0;
-static int mic_reposo = MIC_REPOSO_DEF;      /* se mide en calibrar_mic() */
+volatile int mic_pico = 0;
+int mic_reposo = MIC_REPOSO_DEF;      /* se mide en calibrar_mic() */
 
-static Juego juego;
+Juego juego;
 
-/* Evidencia de AO1 y AO2 en la PANTALLA (no solo por UART). Las escribe el main
- * (no las interrupciones), por eso no son volatile. Se muestran en el menu. */
-static volatile u32 int_por_seg_t0 = 0;    /* int del Timer 0 en el ultimo segundo */
-static volatile u32 int_por_seg_t1 = 0;    /* int del Timer 1 en el ultimo segundo */
-static volatile u8  bandera_segundo = 0;   /* paso 1 s */
+/* int/s de cada timer: las calcula el Timer 1, se muestran en el menu (AO2) */
+volatile u32 int_por_seg_t0 = 0;    /* int del Timer 0 en el ultimo segundo */
+volatile u32 int_por_seg_t1 = 0;    /* int del Timer 1 en el ultimo segundo */
+volatile u8  bandera_segundo = 0;   /* paso 1 s */
 
-static Musica musica;                      /* IP axi_musica */
-static u8     cancion_menu = CANCION_MENU; /* la elige el usuario por UART */
-static u32 cuenta_int_luz = 0;    /* interrupciones de luz desde el encendido        */
-static u16 opt_leido_config = 0;  /* registros del OPT3001 leidos de vuelta          */
-static u16 opt_leido_bajo   = 0;
-static u16 opt_leido_alto   = 0;
+Musica musica;                      /* IP axi_musica */
+u32 cuenta_int_luz = 0;    /* interrupciones de luz desde el encendido        */
+u16 opt_leido_config = 0;  /* registros del OPT3001 leidos de vuelta          */
+u16 opt_leido_bajo   = 0;
+u16 opt_leido_alto   = 0;
 
 /* ---------------------------------------------------------------------------
  *  Prototipos
  * --------------------------------------------------------------------------- */
 /* Inicializacion */
-static int  init_perifericos(void);
-static int  init_timers(XTmrCtr *t0, XTmrCtr *t1);
-static int  init_gpio_luz(XGpio *g);
-static int  init_interrupciones(XScuGic *g, XTmrCtr *t0, XTmrCtr *t1, XGpio *gl);
-static void calibrar_mic(int *reposo);
+int  init_perifericos(void);
+int  init_timers(XTmrCtr *t0, XTmrCtr *t1);
+int  init_gpio_luz(XGpio *g);
+int  init_interrupciones(XScuGic *g, XTmrCtr *t0, XTmrCtr *t1, XGpio *gl);
+void calibrar_mic(int *reposo);
 
 /* Handlers (AO2) */
-static void handler_timers(void *ref, u8 n_contador);
-static void handler_luz(void *ref);
+void handler_timers(void *ref, u8 n_contador);
+void handler_luz(void *ref);
 
 /* OPT3001 (AO1: registros) */
-static int  opt3001_escribir_reg(u8 reg, u16 valor);
-static int  opt3001_leer_reg(u8 reg, u16 *valor);
-static int  opt3001_configurar(u16 config, u16 lim_bajo, u16 lim_alto);
-static u32  opt3001_a_centilux(u16 raw);
+int  opt3001_escribir_reg(u8 reg, u16 valor);
+int  opt3001_leer_reg(u8 reg, u16 *valor);
+int  opt3001_configurar(u16 config, u16 lim_bajo, u16 lim_alto);
+u32  opt3001_a_centilux(u16 raw);
 
 /* Sensores */
-static void leer_sensores_adc(volatile Sensores *s);
-static int  detectar_aleteo(const volatile Sensores *s);
+void leer_sensores_adc(volatile Sensores *s);
+int  detectar_aleteo(volatile Sensores *s);
 
 /* Juego (AC1 + AC2) */
-static int16_t hueco_aleatorio(void);
-static void juego_reiniciar(Juego *j);
-static void juego_actualizar(Juego *j, const volatile Sensores *s);
-static int  juego_hay_choque(const Juego *j);
-static void manejar_evento_luz(Juego *j);
+int  hueco_aleatorio(void);
+void juego_reiniciar(Juego *j);
+void juego_actualizar(Juego *j, volatile Sensores *s);
+int  juego_hay_choque(Juego *j);
+void manejar_evento_luz(Juego *j);
 
 /* Dibujo (AO1: pantalla) */
-static COLOR color_cielo(const Juego *j);
-static void pintar_rect(int x0, int y0, int x1, int y1, COLOR color);
-static void pintar_columnas_tubo(const Tubo *t, int x0, int x1);
-static void dibujar_hud(u32 puntaje, int temp);
-static void dibujar_diagnostico(const volatile Sensores *s);
-static void dibujar_menu(const Juego *j);
-static void dibujar_juego(const Juego *j);
-static void dibujar_game_over(const Juego *j);
+void pintar_rect(int x0, int y0, int x1, int y1, COLOR color);
+void pintar_columnas_tubo(Tubo *t, int x0, int x1);
+void dibujar_hud(u32 puntaje, int temp);
+void dibujar_diagnostico(volatile Sensores *s);
+void dibujar_menu(Juego *j);
+void dibujar_juego(Juego *j);
+void dibujar_game_over(Juego *j);
 
 /* =============================================================================
  *  main
@@ -268,7 +261,6 @@ int main(void)
     /* AO3: IP de musica, configurado por UART */
     if (musica_init(&musica, XPAR_AXI_MUSICA_0_S00_AXI_BASEADDR) == XST_SUCCESS)
         musica_pedir_config_uart(&musica);
-    cancion_menu = musica.cancion;
 
     juego_reiniciar(&juego);
     juego.estado = ESTADO_MENU;
@@ -309,15 +301,13 @@ int main(void)
         switch (juego.estado) {   /* AC1: maquina de estados */
 
         case ESTADO_MENU:
-            musica_poner(&musica, juego.modo_noche ? CANCION_NOCHE : cancion_menu);
+            musica_poner(&musica, CANCION_MENU);
             /* Valores en vivo en el menu (AO1) y por UART (calibracion) */
             if ((ticks % 10) == 0) {
                 dibujar_diagnostico(&sensores);
-#if DEPURACION_UART
                 xil_printf("mic=%d acx=%d acy=%d acz=%d luz_raw=0x%04x temp=%d\r\n",
                            sensores.mic, sensores.acx, sensores.acy, sensores.acz,
                            sensores.luz_raw, sensores.temp);
-#endif
             }
             /* Empieza con un aplauso */
             if (detectar_aleteo(&sensores)) {
@@ -330,7 +320,6 @@ int main(void)
 
         case ESTADO_JUGANDO: {
             u32 puntaje_antes = juego.puntaje;
-            musica_poner(&musica, CANCION_NADA);     /* jugando: solo bips */
             juego_actualizar(&juego, &sensores);
             if (juego.puntaje != puntaje_antes) musica_bip(&musica);   /* punto */
             if (juego_hay_choque(&juego)) {
@@ -371,7 +360,7 @@ int main(void)
  * ============================================================================= */
 
 /* LCD + ADC + I2C, igual que el main de la plantilla del curso */
-static int init_perifericos(void)
+int init_perifericos(void)
 {
     if (XGpio_Initialize(&gpio0, XPAR_AXI_GPIO_0_DEVICE_ID) != XST_SUCCESS) {
         xil_printf("GPIO 0 (pantalla) fallo\r\n");
@@ -397,9 +386,9 @@ static int init_perifericos(void)
 
 /* Dos AXI Timer separados (cada uno con su linea de interrupcion), en cuenta
  * descendente con auto-recarga: interrumpen cada CARGA_TIMER(hz) ciclos. */
-static int init_timers(XTmrCtr *t0, XTmrCtr *t1)
+int init_timers(XTmrCtr *t0, XTmrCtr *t1)
 {
-    const u32 opciones = XTC_INT_MODE_OPTION | XTC_AUTO_RELOAD_OPTION | XTC_DOWN_COUNT_OPTION;
+    u32 opciones = XTC_INT_MODE_OPTION | XTC_AUTO_RELOAD_OPTION | XTC_DOWN_COUNT_OPTION;
 
     if (XTmrCtr_Initialize(t0, TMR0_DEVICE_ID) != XST_SUCCESS) return XST_FAILURE;
     XTmrCtr_SetHandler(t0, handler_timers, t0);
@@ -415,7 +404,7 @@ static int init_timers(XTmrCtr *t0, XTmrCtr *t1)
 }
 
 /* GPIO de 1 bit, solo entrada: pin INT del OPT3001 (U15) */
-static int init_gpio_luz(XGpio *g)
+int init_gpio_luz(XGpio *g)
 {
     if (XGpio_Initialize(g, GPIO_LUZ_DEVICE_ID) != XST_SUCCESS) return XST_FAILURE;
     XGpio_SetDataDirection(g, GPIO_LUZ_CANAL, 0x1);   /* 1 = entrada */
@@ -423,7 +412,7 @@ static int init_gpio_luz(XGpio *g)
 }
 
 /* GIC del Zynq: conecta las 3 fuentes y habilita las excepciones del ARM */
-static int init_interrupciones(XScuGic *g, XTmrCtr *t0, XTmrCtr *t1, XGpio *gl)
+int init_interrupciones(XScuGic *g, XTmrCtr *t0, XTmrCtr *t1, XGpio *gl)
 {
     XScuGic_Config *cfg = XScuGic_LookupConfig(GIC_DEVICE_ID);
     if (cfg == NULL) return XST_FAILURE;
@@ -460,7 +449,7 @@ static int init_interrupciones(XScuGic *g, XTmrCtr *t0, XTmrCtr *t1, XGpio *gl)
 /* Mide el nivel de reposo del microfono: promedio de N_MUESTRAS_CAL lecturas
  * separadas 5 ms (~0,3 s). Entrega el resultado por puntero. Debe llamarse con
  * los timers detenidos (el ADC lo usa el Timer 1 despues) y en silencio. */
-static void calibrar_mic(int *reposo)
+void calibrar_mic(int *reposo)
 {
     int i;
     long suma = 0;
@@ -475,9 +464,8 @@ static void calibrar_mic(int *reposo)
  *  Handlers de interrupcion (AO2) -- cortos: banderas y ADC, nada de LCD/I2C
  * ============================================================================= */
 
-static void handler_timers(void *ref, u8 n_contador)
+void handler_timers(void *ref, u8 n_contador)
 {
-    (void)n_contador;
     if (ref == &timer0) {
         bandera_tick_juego = 1;            /* Timer 0: tick del juego   */
         cuenta_int_t0++;
@@ -496,7 +484,7 @@ static void handler_timers(void *ref, u8 n_contador)
 
 /* El AXI GPIO interrumpe en CUALQUIER cambio del pin (bajada y subida).
  * El INT del OPT3001 es activo en bajo (POL=0): solo interesa cuando queda en 0. */
-static void handler_luz(void *ref)
+void handler_luz(void *ref)
 {
     XGpio *g = (XGpio *)ref;
     XGpio_InterruptClear(g, GPIO_LUZ_MASK);
@@ -509,13 +497,13 @@ static void handler_luz(void *ref)
  *  OPT3001 (AO1: lectura/escritura de registros internos)
  * ============================================================================= */
 
-static int opt3001_escribir_reg(u8 reg, u16 valor)
+int opt3001_escribir_reg(u8 reg, u16 valor)
 {
     u8 buf[3] = { reg, (u8)(valor >> 8), (u8)(valor & 0xFF) };
     return (XIic_Send(iic.BaseAddress, OPT_ADDR, buf, 3, XIIC_STOP) == 3) ? XST_SUCCESS : XST_FAILURE;
 }
 
-static int opt3001_leer_reg(u8 reg, u16 *valor)
+int opt3001_leer_reg(u8 reg, u16 *valor)
 {
     u8 rx[2];
     if (XIic_Send(iic.BaseAddress, OPT_ADDR, &reg, 1, XIIC_REPEATED_START) != 1) return XST_FAILURE;
@@ -525,7 +513,7 @@ static int opt3001_leer_reg(u8 reg, u16 *valor)
 }
 
 /* Escribe config + umbrales y los lee de vuelta por UART (evidencia para AO1) */
-static int opt3001_configurar(u16 config, u16 lim_bajo, u16 lim_alto)
+int opt3001_configurar(u16 config, u16 lim_bajo, u16 lim_alto)
 {
     u16 c = 0, lb = 0, la = 0;
     if (opt3001_escribir_reg(OPT_REG_LIM_BAJO, lim_bajo) != XST_SUCCESS) return XST_FAILURE;
@@ -546,7 +534,7 @@ static int opt3001_configurar(u16 config, u16 lim_bajo, u16 lim_alto)
 
 /* lux = 0.01 * 2^E * R  ->  en centilux (entero) = R << E.
  * xil_printf no imprime float: mostrar como  cl/100 "." cl%100 */
-static u32 opt3001_a_centilux(u16 raw)
+u32 opt3001_a_centilux(u16 raw)
 {
     return ((u32)(raw & 0x0FFF)) << ((raw >> 12) & 0xF);
 }
@@ -557,7 +545,7 @@ static u32 opt3001_a_centilux(u16 raw)
 
 /* Se llama desde el Timer 1 (200 Hz). Solo ADC por SPI (rapido). Ademas guarda el
  * pico del microfono para que el juego (30 Hz) no se pierda aplausos cortos. */
-static void leer_sensores_adc(volatile Sensores *s)
+void leer_sensores_adc(volatile Sensores *s)
 {
     int desv;
 
@@ -573,7 +561,7 @@ static void leer_sensores_adc(volatile Sensores *s)
 
 /* 1 si hubo aplauso. Llamar una vez por tick. Despues de uno, espera
  * ALETEO_BLOQUEO ticks para no contarlo dos veces */
-static int detectar_aleteo(const volatile Sensores *s)
+int detectar_aleteo(volatile Sensores *s)
 {
     static u8 bloqueo = 0;
     int pico = mic_pico;                 /* pico del Timer 1 desde el tick anterior */
@@ -591,9 +579,7 @@ static int detectar_aleteo(const volatile Sensores *s)
     }
     if (pico > MIC_UMBRAL) {
         bloqueo = ALETEO_BLOQUEO;
-#if DEPURACION_UART
         xil_printf("Aleteo: pico=%d (umbral=%d)\r\n", pico, MIC_UMBRAL);
-#endif
         return 1;
     }
     return 0;
@@ -604,13 +590,13 @@ static int detectar_aleteo(const volatile Sensores *s)
  * ============================================================================= */
 
 /* Altura aleatoria del hueco: deja MARGEN_HUECO px libres arriba y abajo */
-static int16_t hueco_aleatorio(void)
+int hueco_aleatorio(void)
 {
     int rango = PANTALLA_ALTO - HUD_ALTO - HUECO_ALTO - 2 * MARGEN_HUECO;
-    return (int16_t)(HUD_ALTO + MARGEN_HUECO + (rand() % (rango + 1)));
+    return HUD_ALTO + MARGEN_HUECO + rand() % (rango + 1);
 }
 
-static void juego_reiniciar(Juego *j)
+void juego_reiniciar(Juego *j)
 {
     int i;
     j->pajaro.y     = PANTALLA_ALTO / 2;
@@ -627,7 +613,7 @@ static void juego_reiniciar(Juego *j)
     }
 }
 
-static void juego_actualizar(Juego *j, const volatile Sensores *s)
+void juego_actualizar(Juego *j, volatile Sensores *s)
 {
     int i;
     int vel_tubos = VELOCIDAD_TUBOS;
@@ -668,14 +654,13 @@ static void juego_actualizar(Juego *j, const volatile Sensores *s)
         if (!t->contado && (t->x + TUBO_ANCHO) < PAJARO_X) {   /* paso al pajaro */
             t->contado = 1;
             j->puntaje++;
-            /* TODO: AC6 un "bip" al sumar punto */
         }
     }
 }
 
 /* Devuelve 1 si el pajaro toco el suelo o un tubo. Los rangos son semiabiertos:
  * el pajaro ocupa x en [PAJARO_X, PAJARO_X+TAM) y y en [y, y+TAM). */
-static int juego_hay_choque(const Juego *j)
+int juego_hay_choque(Juego *j)
 {
     int i;
     int px0 = PAJARO_X;
@@ -686,7 +671,7 @@ static int juego_hay_choque(const Juego *j)
     if (py1 >= PANTALLA_ALTO) return 1;                       /* suelo */
 
     for (i = 0; i < N_TUBOS; i++) {
-        const Tubo *t = &j->tubos[i];
+        Tubo *t = &j->tubos[i];
         int tx0 = t->x;
         int tx1 = t->x + TUBO_ANCHO;
         if (px1 > tx0 && px0 < tx1) {                         /* coinciden en x */
@@ -698,7 +683,7 @@ static int juego_hay_choque(const Juego *j)
 }
 
 /* Interrupcion de luz: cambia dia/noche y da vuelta la ventana del sensor */
-static void manejar_evento_luz(Juego *j)
+void manejar_evento_luz(Juego *j)
 {
     u16 config = 0, raw = 0;
     u32 cl;
@@ -729,13 +714,8 @@ static void manejar_evento_luz(Juego *j)
  *  Dibujo (AO1). El LCD es lento: solo se repinta lo que se mueve
  * ============================================================================= */
 
-static COLOR color_cielo(const Juego *j)
-{
-    return j->modo_noche ? COLOR_CIELO_NOCHE : COLOR_CIELO_DIA;
-}
-
 /* rectangulo relleno, x1 y y1 incluidos (LCD_SetArealColor no los incluye) */
-static void pintar_rect(int x0, int y0, int x1, int y1, COLOR color)
+void pintar_rect(int x0, int y0, int x1, int y1, COLOR color)
 {
     if (x0 < 0) x0 = 0;
     if (y0 < 0) y0 = 0;
@@ -746,14 +726,14 @@ static void pintar_rect(int x0, int y0, int x1, int y1, COLOR color)
 }
 
 /* Pinta las columnas x0..x1 de un tubo: la parte de arriba y la de abajo del hueco */
-static void pintar_columnas_tubo(const Tubo *t, int x0, int x1)
+void pintar_columnas_tubo(Tubo *t, int x0, int x1)
 {
     pintar_rect(x0, HUD_ALTO, x1, t->hueco_y - 1, COLOR_TUBO);
     pintar_rect(x0, t->hueco_y + HUECO_ALTO, x1, PANTALLA_ALTO - 1, COLOR_TUBO);
 }
 
 /* Franja superior: puntaje y temperatura (AO1). Se repinta entera: es chica. */
-static void dibujar_hud(u32 puntaje, int temp)
+void dibujar_hud(u32 puntaje, int temp)
 {
     pintar_rect(0, 0, PANTALLA_ANCHO - 1, HUD_ALTO - 1, BLACK);
     GUI_DisString_EN(2, 1, "Pts:", &Font12, BLACK, WHITE);
@@ -764,7 +744,7 @@ static void dibujar_hud(u32 puntaje, int temp)
 
 /* Abajo del menu: sensores en vivo, modo, int/s y registros del OPT3001
  * (evidencia de AO1 y AO2, y sirve para calibrar) */
-static void dibujar_diagnostico(const volatile Sensores *s)
+void dibujar_diagnostico(volatile Sensores *s)
 {
     char buf[26];
     u32 cl = opt3001_a_centilux(s->luz_raw);
@@ -806,9 +786,8 @@ static void dibujar_diagnostico(const volatile Sensores *s)
     GUI_DisString_EN(2, 116, buf, &Font8, COLOR_CIELO_DIA, BLACK);
 }
 
-/* Las posiciones (y) estan mas arriba que en la v1 para dejar espacio a las
- * lineas nuevas del diagnostico, que ahora empieza en y = 60. */
-static void dibujar_menu(const Juego *j)
+/* Menu: titulo, record y abajo el diagnostico */
+void dibujar_menu(Juego *j)
 {
     LCD_Clear(COLOR_CIELO_DIA);
     GUI_DisString_EN(8, 4, "FLAPPY VOZ", &Font16, COLOR_CIELO_DIA, BLACK);
@@ -823,23 +802,23 @@ static void dibujar_menu(const Juego *j)
 
 /* Dibuja un tick. Si redibujar = 1 pinta todo el fondo; si no, solo
  * tubos (franja nueva y vieja), pajaro y HUD si cambio */
-static void dibujar_juego(const Juego *j)
+void dibujar_juego(Juego *j)
 {
     static u32 hud_puntaje = 0;
     static int hud_temp    = 0;
-    COLOR cielo = color_cielo(j);
+    COLOR cielo = j->modo_noche ? COLOR_CIELO_NOCHE : COLOR_CIELO_DIA;
     int i;
     int temp = sensores.temp;
 
     if (j->redibujar) {
         pintar_rect(0, HUD_ALTO, PANTALLA_ANCHO - 1, PANTALLA_ALTO - 1, cielo);
         for (i = 0; i < N_TUBOS; i++) {
-            const Tubo *t = &j->tubos[i];
+            Tubo *t = &j->tubos[i];
             pintar_columnas_tubo(t, t->x, t->x + TUBO_ANCHO - 1);
         }
     } else {
         for (i = 0; i < N_TUBOS; i++) {
-            const Tubo *t = &j->tubos[i];
+            Tubo *t = &j->tubos[i];
             if (t->x > t->x_ant) {
                 /* reaparecio a la derecha: borrar el tubo viejo y pintar el nuevo */
                 pintar_rect(t->x_ant, HUD_ALTO, t->x_ant + TUBO_ANCHO - 1,
@@ -867,7 +846,7 @@ static void dibujar_juego(const Juego *j)
     }
 }
 
-static void dibujar_game_over(const Juego *j)
+void dibujar_game_over(Juego *j)
 {
     LCD_Clear(BLACK);
     GUI_DisString_EN(20, 40, "GAME OVER", &Font16, BLACK, RED);

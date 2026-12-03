@@ -86,7 +86,7 @@ AO1 (\pend{100}\%): La pantalla muestra el juego (pájaro, tubos, puntaje, réco
 \\
 AO2 (\pend{100}\%): El Timer 0 interrumpe a 30 Hz y el Timer 1 a 200 Hz, ambos contando hacia abajo y recargándose solos. El sensor de luz genera una interrupción cuando la luz sale de la ventana: de día, bajo 20 lux pasa a noche, y de noche, sobre 60 lux vuelve a día. La diferencia entre ambos límites evita que el modo cambie una y otra vez con luz intermedia. En pantalla se muestran las interrupciones por segundo de cada timer y cuántas interrupciones de luz han llegado.
 \\
-AO3 (\pend{100}\%): El IP axi\_musica interactúa con el procesador por AXI4-Lite y con el buzzer de la BoosterPack. La función \textit{musica\_pedir\_config\_uart(Musica *m)} recibe un puntero a la estructura del IP, pide por la consola UART~\cite{ayud09} el volumen, el tempo y la canción, revisa que estén en rango y escribe los registros. Si en 5 segundos no se aprieta ninguna tecla usa valores por defecto, para que el juego igual parta cuando no hay un computador conectado.
+AO3 (\pend{100}\%): El IP axi\_musica interactúa con el procesador por AXI4-Lite y con el buzzer de la BoosterPack. La función \textit{musica\_pedir\_config\_uart(Musica *m)} recibe un puntero a la estructura del IP, pide por la consola UART~\cite{ayud09} el volumen y el tempo, revisa que estén en rango y escribe los registros. Si en 5 segundos no se aprieta ninguna tecla usa valores por defecto, para que el juego igual parta cuando no hay un computador conectado.
 \\
 AC1 (\pend{100}\%): La máquina de estados del juego tiene 3 estados: \textit{ESTADO\_MENU}, \textit{ESTADO\_JUGANDO} y \textit{ESTADO\_GAME\_OVER}. Con un aplauso se pasa del menú al juego, al chocar se pasa a fin de juego y con otro aplauso se vuelve al menú, pero solo después de 1,5 s para que el mismo ruido del choque no cuente.
 \\
@@ -98,7 +98,7 @@ AC4 (0\%): No se implementó. El juego se carga desde Vitis por JTAG.
 \\
 AC5 (0\%): No se implementó como actividad. Sí se usó un ILA para validar el IP (sección de resultados), pero no un VIO.
 \\
-AC6 (\pend{100}\%): El menú y el fin de juego tienen su melodía, compuesta por el grupo, y durante la partida suena un bip corto cada vez que se suma un punto. De noche el menú toca otra melodía. El IP solo genera el tono, y el programa en C recorre un arreglo de notas por canción y escribe en el IP la nota que toca en cada momento. Como el micrófono está en la misma placa que el buzzer, mientras suena una nota (y 100 ms después) el detector de aplausos no escucha, y por eso durante la partida no hay melodía, solo bips.
+AC6 (\pend{100}\%): El menú y el fin de juego tienen su melodía, compuesta por el grupo, y durante la partida suena un bip corto cada vez que se suma un punto. El IP solo genera el tono, y el programa en C recorre un arreglo de notas por canción y escribe en el IP la nota que toca en cada momento. Como el micrófono está en la misma placa que el buzzer, mientras suena una nota (y 100 ms después) el detector de aplausos no escucha, y por eso durante la partida no hay melodía, solo bips.
 \\
 AC7 (\pend{100}\%): El récord se guarda en el archivo \textit{record.txt} de la microSD y se lee al encender, usando la librería xilffs (FatFs)~\cite{xilffs,fatfs}. Si no hay tarjeta el juego funciona igual y muestra ``sin SD''. Se probó apagando la placa: al volver a encender se leyó el récord guardado (6 puntos).
 \\

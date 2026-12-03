@@ -12,7 +12,7 @@ y en el informe. (El contexto detallado para la IA está en `CONTEXT.md`.)
 - **Apagar la luz** de la pieza (sensor OPT3001) pasa a **modo noche**: cielo negro y más
   difícil. Prender la luz vuelve a día.
 - Al chocar: pantalla de fin, melodía de fin y el **récord se guarda en la microSD**.
-- Al encender, por la **consola del PC** se puede elegir volumen, tempo y canción del menú.
+- Al encender, por la **consola del PC** se puede elegir el volumen y el tempo de la música.
 
 ## Las 7 actividades que hacemos
 
@@ -22,10 +22,10 @@ Elegimos 3 AO + 4 AC. AC3, AC4 y AC5 no se hacen (en el informe van al 0 %).
 | :--- | :--- | :--- | :--- |
 | **AO1** pantalla + 3 sensores + 2 registros | Juego en el LCD; mic (aleteo), acelerómetro (velocidad), luz (noche). Se escriben 3 registros del OPT3001 y se leen de vuelta | `main.c`: `opt3001_configurar`, `dibujar_*`; SPI e IIC en Vivado | Menú: valores en vivo y línea `R1 R2 R3` con los registros leídos |
 | **AO2** 2 timers + interrupción de luz | Timer 0 = tick del juego (30 Hz). Timer 1 = lee el ADC (200 Hz). INT del OPT3001 = cambio día/noche | `axi_timer_0/1`, `axi_gpio_luz`, `xlconcat_0`; `handler_timers`, `handler_luz` | Menú: `Int/s T0:30 T1:200`; tapar el sensor → modo NOCHE y `IntLuz` sube |
-| **AO3** IP propio + función con punteros + config por UART | `axi_musica` genera el tono del buzzer. `musica_pedir_config_uart(Musica *m)` pide volumen, tempo y canción | `ip_repo/axi_musica_1.0`, `musica.c` | Consola al encender: contestar las 3 preguntas y escuchar el cambio |
+| **AO3** IP propio + función con punteros + config por UART | `axi_musica` genera el tono del buzzer. `musica_pedir_config_uart(Musica *m)` pide volumen y tempo | `ip_repo/axi_musica_1.0`, `musica.c` | Consola al encender: contestar las 2 preguntas y escuchar el cambio |
 | **AC1** máquina de estados | MENÚ → JUGANDO → FIN → MENÚ | `switch (juego.estado)` en `main.c` | Jugar una partida completa |
 | **AC2** structs, arreglos, punteros, macros | `Juego`, `Pajaro`, `Tubo[3]`, `Sensores`, `Musica`; funciones con `Juego *j`; `CARGA_TIMER(hz)` | `main.c`, `musica.h` | Mostrar el código en Vitis |
-| **AC6** música | Melodía en el menú y en el fin, bip al sumar punto, otra melodía de noche | `musica.c` (arreglo de notas) + IP | Escuchar menú, punto y fin |
+| **AC6** música | Melodía en el menú y en el fin, bip al sumar punto | `musica.c` (arreglo de notas) + IP | Escuchar menú, punto y fin |
 | **AC7** microSD (originalidad) | Lee `record.txt` al encender y lo reescribe al batir el récord | `record_sd.c` (librería `xilffs`) | Batir el récord, apagar, prender: sigue ahí. Abrir `record.txt` en el PC |
 
 ## Cómo funciona por dentro

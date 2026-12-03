@@ -1,4 +1,4 @@
-/* musica.c - manejo del IP axi_musica (AO3, AC6)
+/* musica.c - IP axi_musica (AO3, AC6)
  * registros con Xil_Out32/Xil_In32 como en AYUD06, consola como en AYUD09 */
 #include "xil_io.h"
 #include "xil_printf.h"
@@ -8,34 +8,25 @@
 #include "sleep.h"
 #include "musica.h"
 
-/* periodo = 100 MHz / f */
+/* periodo = 100 MHz / frecuencia de la nota */
 #define DO4  382219
 #define RE4  340530
 #define MI4  303370
-#define FA4  286344
 #define SOL4 255102
-#define LA4  227273
-#define SI4  202478
 #define DO5  191113
-#define RE5  170262
-#define MI5  151688
 #define SOL5 127553
 #define SIL  0          /* silencio */
 
 #define LARGO 16
 
-/* melodias del grupo, 16 notas cada una */
-/* suenan una vez y se callan (el mic escucha al buzzer) */
-static const u32 canciones[5][LARGO] = {
-    /* menu */  {DO4, MI4, SOL4, MI4, DO4, MI4, SOL4, DO5, SOL4, MI4, RE4, MI4, DO4, SIL, SIL, SIL},
-    /* menu2 */ {SOL4, SOL4, LA4, SOL4, DO5, SI4, SIL, SOL4, SOL4, LA4, SOL4, RE5, DO5, SIL, SIL, SIL},
-    /* noche */ {LA4, SIL, MI4, SIL, LA4, SIL, DO5, SI4, LA4, SIL, MI4, SIL, FA4, MI4, RE4, SIL},
-    /* fin */   {DO5, SOL4, MI4, DO4, SIL, SIL, SIL, SIL, SIL, SIL, SIL, SIL, SIL, SIL, SIL, SIL},
-    /* nada */  {SIL},
+/* melodias del grupo. Suenan una vez y se callan (el mic escucha al buzzer) */
+u32 canciones[2][LARGO] = {
+    /* menu */ {DO4, MI4, SOL4, MI4, DO4, MI4, SOL4, DO5, SOL4, MI4, RE4, MI4, DO4, SIL, SIL, SIL},
+    /* fin */  {DO5, SOL4, MI4, DO4, SIL, SIL, SIL, SIL, SIL, SIL, SIL, SIL, SIL, SIL, SIL, SIL},
 };
 
 /* espera una tecla hasta ms milisegundos. 0 si no llego nada */
-static char esperar_tecla(int ms)
+char esperar_tecla(int ms)
 {
     while (ms > 0) {
         if (XUartPs_IsReceiveData(STDIN_BASEADDRESS))
@@ -46,15 +37,15 @@ static char esperar_tecla(int ms)
     return 0;
 }
 
-/* lee un numero de una cifra entre min y max. Si no llega o no sirve, usa def */
-static u8 leer_numero(const char *pregunta, u8 min, u8 max, u8 def)
+/* lee una cifra entre min y max. Si no sirve, deja def */
+u8 leer_numero(char *pregunta, u8 min, u8 max, u8 def)
 {
     char c;
-    xil_printf("%s (%d-%d, def %d): ", pregunta, min, max, def);
+    xil_printf("%s (%d-%d): ", pregunta, min, max);
     c = esperar_tecla(5000);
     if (c >= '0' + min && c <= '0' + max) {
         xil_printf("%c\r\n", c);
-        return (u8)(c - '0');
+        return c - '0';
     }
     xil_printf("-> %d\r\n", def);
     return def;
@@ -70,8 +61,8 @@ int musica_init(Musica *m, u32 base)
     m->cuenta = 0;
     m->bip = 0;
     m->silencio = 0;
-    if (Xil_In32(m->base + MUS_ID) != MUS_ID_OK) {
-        xil_printf("musica: ID malo, revisar direccion\r\n");
+    if (Xil_In32(m->base + MUS_ID) != MUS_ID_OK) {   /* el IP esta donde creemos? */
+        xil_printf("musica: ID malo\r\n");
         return XST_FAILURE;
     }
     Xil_Out32(m->base + MUS_VOLUMEN, m->volumen);
@@ -79,21 +70,19 @@ int musica_init(Musica *m, u32 base)
     return XST_SUCCESS;
 }
 
-/* AO3: config del IP desde la consola. Sin PC (boot QSPI) usa los def */
+/* AO3: volumen y tempo desde la consola. Sin PC sigue con los de init */
 void musica_pedir_config_uart(Musica *m)
 {
     xil_printf("Configurar musica? apretar una tecla (5 s)\r\n");
-    if (!esperar_tecla(5000)) {
-        xil_printf("sin consola, valores por defecto\r\n");
-    } else {
+    if (esperar_tecla(5000)) {
         m->volumen = leer_numero("Volumen 0 fuerte 3 suave", 0, 3, m->volumen);
         m->tempo   = leer_numero("Tempo (ticks por nota)", 2, 9, m->tempo);
-        m->cancion = leer_numero("Cancion del menu", 0, 1, m->cancion);
     }
     Xil_Out32(m->base + MUS_VOLUMEN, m->volumen);
-    xil_printf("musica: vol=%d tempo=%d cancion=%d\r\n", m->volumen, m->tempo, m->cancion);
+    xil_printf("musica: vol=%d tempo=%d\r\n", m->volumen, m->tempo);
 }
 
+/* cambia de cancion y parte desde la primera nota */
 void musica_poner(Musica *m, u8 cancion)
 {
     if (cancion == m->cancion) return;
@@ -102,7 +91,7 @@ void musica_poner(Musica *m, u8 cancion)
     m->cuenta = 0;
 }
 
-/* llamar en cada tick del juego (30 Hz) */
+/* cada tick (30 Hz): escribe en el IP la nota que toca */
 void musica_tick(Musica *m)
 {
     u32 periodo;
@@ -125,7 +114,7 @@ void musica_tick(Musica *m)
 }
 
 /* 1 si el buzzer suena o paro hace poco: ahi el mic no sirve */
-int musica_ocupada(const Musica *m)
+int musica_ocupada(Musica *m)
 {
     return m->silencio < 3;
 }

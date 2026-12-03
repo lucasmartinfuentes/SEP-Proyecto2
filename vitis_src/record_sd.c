@@ -7,8 +7,8 @@
 #include "ff.h"
 #include "record_sd.h"
 
-static FATFS fs;
-static int hay_sd = 0;
+FATFS fs;
+int hay_sd = 0;
 
 int record_iniciar(void)
 {

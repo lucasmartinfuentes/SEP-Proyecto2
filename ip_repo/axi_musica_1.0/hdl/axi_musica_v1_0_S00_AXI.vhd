@@ -2,22 +2,10 @@ library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 
--- =============================================================================
---  axi_musica: generador de tonos PWM para el buzzer de la BoosterPack MKII.
---  Grupo 9 · IEE2463 SEP · Proyecto 2.
---
---  Base: plantilla AXI4-Lite que genera Vivado ("Create and Package New IP",
---  como en LAB03). La logica PWM se basa en BUZZER.vhd de la plantilla del
---  curso (AYUD10), cambiando botones por registros que escribe el procesador.
---  El registro ID de solo lectura sigue el patron de AYUD06.
---
---  Mapa de registros (reloj AXI = 100 MHz):
---    0x00 CTRL     L/E  bit 0 = EN (1 = suena)
---    0x04 PERIODO  L/E  periodo de la nota en ciclos de reloj (20 bits, 0 = silencio)
---                       periodo = 100e6 / f   (ej. A4 = 440 Hz -> 227273)
---    0x08 VOLUMEN  L/E  bits 1..0: 0 = duty 50 %, 1 = 25 %, 2 = 12,5 %, 3 = 6,25 %
---    0x0C ID       L    constante 0x50320009 (P2, grupo 09) para verificar la direccion
--- =============================================================================
+-- axi_musica: tono PWM para el buzzer. Grupo 9, Proyecto 2.
+-- Base: plantilla AXI4-Lite de Vivado (Lab 3), PWM como BUZZER.vhd (AY10), ID como AY6.
+-- 0x00 CTRL (bit 0 encendido) | 0x04 PERIODO (ciclos de 100 MHz)
+-- 0x08 VOLUMEN (0 fuerte - 3 suave) | 0x0C ID = 0x50320009 (solo lectura)
 entity axi_musica_v1_0_S00_AXI is
 	generic (
 		-- Users to add parameters here
@@ -419,9 +407,7 @@ begin
 	volumen <= slv_reg2(1 downto 0);
 	sonando <= '1' when (en = '1') and (periodo /= 0) else '0';
 
-	-- Contador diente de sierra: cuenta 0..periodo-1 y vuelve a 0.
-	-- Una vuelta completa dura "periodo" ciclos, asi la nota sale en 100e6/periodo Hz.
-	-- Si no suena, se mantiene en 0 para que la nota siguiente parta limpia.
+	-- cuenta 0..periodo-1 y vuelve a 0: una vuelta = una onda de la nota
 	process (S_AXI_ACLK)
 	begin
 	  if rising_edge(S_AXI_ACLK) then
@@ -435,7 +421,7 @@ begin
 	  end if;
 	end process;
 
-	-- Volumen: fraccion del periodo en '1' (duty). Igual que AMPLITUD en BUZZER.vhd.
+	-- volumen: cuanto rato de la onda esta en '1' (como AMPLITUD en BUZZER.vhd)
 	with volumen select alto <=
 	  shift_right(periodo, 1) when "00",     -- 50 %   (mas fuerte)
 	  shift_right(periodo, 2) when "01",     -- 25 %
