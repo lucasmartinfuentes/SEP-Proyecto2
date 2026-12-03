@@ -13,16 +13,34 @@
 #define RE4  340530
 #define MI4  303370
 #define SOL4 255102
+#define SI4  202478
 #define DO5  191113
+#define RE5  170262
+#define MI5  151688
 #define SOL5 127553
 #define SIL  0          /* silencio */
 
-#define LARGO 16
+/* 20 casillas: lo que no se escribe queda en 0 = SIL. Asi cada cancion
+ * termina en silencio y el mic vuelve a escuchar */
+#define LARGO 20
 
 /* melodias del grupo. Suenan una vez y se callan (el mic escucha al buzzer) */
 u32 canciones[2][LARGO] = {
-    /* menu */ {DO4, MI4, SOL4, MI4, DO4, MI4, SOL4, DO5, SOL4, MI4, RE4, MI4, DO4, SIL, SIL, SIL},
-    /* fin */  {DO5, SOL4, MI4, DO4, SIL, SIL, SIL, SIL, SIL, SIL, SIL, SIL, SIL, SIL, SIL, SIL},
+    /* menu */
+    {
+        DO5, SOL4, MI4, SOL4,
+        DO5, MI5, SOL5, MI5,
+        RE5, SI4, SOL4, SI4,
+        RE5, DO5, SOL4, MI4
+    },
+
+    /* fin */
+    {
+        DO5, MI5, SOL5, DO5,
+        SI4, SOL4, MI4, SOL4,
+        DO5, SIL, SIL, SIL,
+        DO4, SIL, SIL, SIL
+    },
 };
 
 /* espera una tecla hasta ms milisegundos. 0 si no llego nada.
