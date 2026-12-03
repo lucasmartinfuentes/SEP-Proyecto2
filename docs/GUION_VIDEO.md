@@ -12,7 +12,7 @@ textos con VSDC / Clipchamp / FilmForth.
 | Orden | Quién | Slides | Tiempo | Qué graba |
 | :---: | :--- | :--- | :---: | :--- |
 | 1 | **Lucas** | 1–8: portada, juego, diagrama, bloques propios/externos, flujo, checklist y block design en Vivado | ~4 min | Slides + Vivado abierto en el block design |
-| 2 | **Daniel** | 9–19: las 7 actividades con su código, testbench e ILA | ~5–6 min | Slides + Vivado/Vitis en su PC (no necesita la placa) |
+| 2 | **Daniel** | 9–19: las 7 actividades con su código, testbench e ILA (detalle en `GUION_DANIEL.md`) | ~5–6 min | Slides + Vivado/Vitis en su PC (no necesita la placa) |
 | 3 | **Lucas** | 20: demo | ~2 min | Cámara a la Zybo + consola del PC |
 
 Un solo cambio de persona en cada sentido. Cada uno graba su parte por separado y después
