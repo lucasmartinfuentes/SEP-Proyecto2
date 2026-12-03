@@ -1,5 +1,7 @@
 /* musica.c - IP axi_musica (AO3, AC6)
- * registros con Xil_Out32/Xil_In32 como en AYUD06, consola como en AYUD09 */
+ * Registros con Xil_Out32/Xil_In32
+ */
+
 #include "xil_io.h"
 #include "xil_printf.h"
 #include "xstatus.h"
@@ -8,25 +10,40 @@
 #include "sleep.h"
 #include "musica.h"
 
-/* periodo = 100 MHz / frecuencia de la nota */
-#define DO4  382219
-#define RE4  340530
-#define MI4  303370
-#define SOL4 255102
-#define SI4  202478
-#define DO5  191113
-#define RE5  170262
-#define MI5  151688
-#define SOL5 127553
-#define SIL  0          /* silencio */
+/* Frecuencias: periodo = 100 MHz / frecuencia */
 
-/* 20 casillas: lo que no se escribe queda en 0 = SIL. Asi cada cancion
- * termina en silencio y el mic vuelve a escuchar */
+/* Octava 4 */
+#define DO4 382219
+#define RE4 340530
+#define MI4 303370
+#define FA4 286344
+#define SOL4 255102
+#define LA4 227273
+#define SI4 202478
+
+/* Octava 5 */
+#define DO5 191113
+#define RE5 170262
+#define MI5 151685
+#define FA5 143172
+#define SOL5 127553
+#define LA5 113636
+#define SI5 101239
+
+/* Silencio */
+#define SIL 0
+
+/* 20 casillas: las que no se escriben quedan en 0 = SIL, asi cada
+ * cancion termina en silencio y el mic vuelve a escuchar */
 #define LARGO 20
 
-/* melodias del grupo. Suenan una vez y se callan (el mic escucha al buzzer) */
+/* Melodias del grupo.
+ * Se reproducen una vez y luego se detienen.
+ */
+
 u32 canciones[2][LARGO] = {
-    /* menu */
+
+    /* MENU - estilo The Amazing Digital Circus */
     {
         DO5, SOL4, MI4, SOL4,
         DO5, MI5, SOL5, MI5,
@@ -34,13 +51,14 @@ u32 canciones[2][LARGO] = {
         RE5, DO5, SOL4, MI4
     },
 
-    /* fin */
+    /* FIN - cierre de la melodia */
     {
         DO5, MI5, SOL5, DO5,
         SI4, SOL4, MI4, SOL4,
         DO5, SIL, SIL, SIL,
         DO4, SIL, SIL, SIL
-    },
+    }
+
 };
 
 /* espera una tecla hasta ms milisegundos. 0 si no llego nada.
