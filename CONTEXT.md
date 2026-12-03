@@ -125,14 +125,15 @@ Vitis, completar `\pend`, video, `.zip` y entrega.
 | Micrófono en silencio | 510–515 (ADC 10 bits) |
 | Aplausos falsos por el buzzer | Con música, pico saturado (511 sobre el reposo) varias veces por segundo |
 | Temperatura | 25–27 °C |
-| Luz con la pieza oscura | 1,60–3,12 lux → interrupción de luz inmediata (bajo 20 lux) |
-| OPT3001 leído de vuelta | config 0xC410, lím. bajo 0x07D0 (20 lux), lím. alto 0xBFFF; de noche 0x0000 / 0x1BB8 (60 lux) |
+| Luz con la pieza oscura | 1,60–3,12 lux |
+| Luz con la luz de la pieza prendida | ~9 lux en el sensor: con el límite fijo de 20 lux el juego quedaba siempre en noche. Ahora los límites son relativos a la luz medida al encender |
+| OPT3001 leído de vuelta | config 0xC410; de día lím. bajo = mitad de la luz inicial y alto 0xBFFF; de noche bajo 0x0000 y alto = 3/4 de la luz inicial |
 | SD | FAT32 (`fs_type` = 3) |
 | ILA | Escritura a PERIODO: AWVALID+WVALID en el ciclo 16, AWREADY+WREADY en el 17, BVALID (OKAY) en el 18 → 3 ciclos (30 ns). Dato 0x0004A10A = 303 370 ciclos = Mi4 329,6 Hz. 30 escrituras por segundo |
-| Testbench del IP | ID = 0x50320009; volumen 0: 50/100 ciclos en alto; volumen 3: 6/100; EN=0: 0 pulsos en 300 ciclos |
+| Testbench del IP | ID = 0x50320009; volumen 0: 12/100 ciclos en alto; volumen 3: 1/100; EN=0: 0 pulsos en 300 ciclos |
 | Notas medidas (mic de webcam, FFT) | Sol (armónico 783,8 Hz vs 784,0), Do5 523,1 vs 523,3, Si4 494,4 vs 493,9, Re5 587,5 vs 587,3 |
 | Breakpoint | `handler_luz` ← `XScuGic_InterruptHandler` ← `IRQHandler`, primera interrupción de luz durante el arranque |
-| Recursos (diseño final, con ILA) | 4459 LUT (25,3 %), 5983 FF (17,0 %), 3 BRAM (5 %), 0 DSP, 1,565 W, WNS +1,348 ns |
+| Recursos (diseño final, con ILA) | 4462 LUT (25,4 %), 5983 FF (17,0 %), 3 BRAM (5 %), 0 DSP, 1,564 W, WNS +1,833 ns |
 | AC7 tras apagar | Al reconectar la placa (estuvo sin corriente) se leyó `Record: 6` de la SD |
 
 ---
@@ -424,7 +425,7 @@ periodo <= unsigned(slv_reg1(19 downto 0));
 volumen <= slv_reg2(1 downto 0);
 sonando <= '1' when (en = '1') and (periodo /= 0) else '0';
 -- contador 0..periodo-1; en silencio se queda en 0 (la nota siguiente parte limpia)
--- alto = periodo >> (1 + volumen): duty 50 %, 25 %, 12,5 %, 6,25 %
+-- alto = periodo >> (3 + volumen): duty 12,5 %, 6,25 %, 3,1 %, 1,6 % (se bajo: sonaba muy fuerte)
 BUZZER_PWM <= '1' when (sonando = '1') and (contador < alto) else '0';
 ```
 
@@ -460,8 +461,9 @@ plantilla: `LCD_GUI.h` y `Delay.c` (sección 12). El resto (`LCD_*`, `ADC`, `I2C
   `cuenta_int_t0/t1`, `int_por_seg_t0/t1`, `mic_pico`, `sensores`. Además `juego`,
   `musica`. Sin `static` ni `const`: se prefirió lo simple.
 - Constantes importantes: `FREC_JUEGO_HZ 30`, `FREC_SENSORES_HZ 200`, `CARGA_TIMER(hz)`,
-  `OPT_CONFIG 0xC410`, `OPT_UMBRAL_BAJO 0x07D0` (20 lux), `OPT_UMBRAL_ALTO_NOCHE 0x1BB8`
-  (60 lux), `HUECO_ALTO 40`, `VELOCIDAD_TUBOS 2`, `GRAVEDAD 1`, `IMPULSO_ALETEO -6`,
+  `OPT_CONFIG 0xC410` (límites `luz_bajo`/`luz_alto` calculados al encender con
+  `opt3001_codificar`), `HUECO_ALTO 52`, `VELOCIDAD_TUBOS 1`, `GRAVEDAD 1` cada
+  `TICKS_GRAVEDAD 2`, `IMPULSO_ALETEO -4`, `VEL_CAIDA_MAX 3` (juego fácil para la demo),
   `MIC_UMBRAL 150`, `ALETEO_BLOQUEO 6`, `ESPERA_GAME_OVER_TICKS 45`, `ACEL_REPOSO 512`,
   `ACEL_UMBRAL 60`.
 - Arranque (`main`): `init_perifericos` → `init_gpio_luz` → `init_timers` →

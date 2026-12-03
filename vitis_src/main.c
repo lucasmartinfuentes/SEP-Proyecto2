@@ -62,12 +62,11 @@ extern XIic  iic;            /* I2C: TMP006 (0x40) y OPT3001 (0x44)      */
 #define OPT_REG_LIM_ALTO     0x03
 
 /* 0xC410: rango auto, continuo, latch, INT activo en bajo.
- * Dia: avisa bajo 20 lux. Noche: avisa sobre 60 lux (histeresis). */
-#define OPT_CONFIG              0xC410
-#define OPT_UMBRAL_BAJO         0x07D0  /* modo dia:   E=0, R=2000 -> 20 lux      */
-#define OPT_UMBRAL_ALTO         0xBFFF  /* modo dia:   fondo de escala (sin limite) */
-#define OPT_UMBRAL_BAJO_NOCHE   0x0000  /* modo noche: sin limite bajo            */
-#define OPT_UMBRAL_ALTO_NOCHE   0x1BB8  /* modo noche: E=1, R=3000 -> 60 lux      */
+ * Los limites salen de la luz que hay al encender (ver main):
+ * dia -> noche bajo la mitad, noche -> dia sobre 3/4 (histeresis) */
+#define OPT_CONFIG           0xC410
+#define OPT_SIN_BAJO         0x0000  /* sin limite bajo */
+#define OPT_SIN_ALTO         0xBFFF  /* sin limite alto */
 
 /* Juego: pantalla 128x128, arriba la franja del puntaje (HUD) */
 #define PANTALLA_ANCHO       128
@@ -75,18 +74,19 @@ extern XIic  iic;            /* I2C: TMP006 (0x40) y OPT3001 (0x44)      */
 #define HUD_ALTO             14
 #define N_TUBOS              3
 #define TUBO_ANCHO           12
-#define HUECO_ALTO           40
+#define HUECO_ALTO           52
 #define MARGEN_HUECO         10      /* distancia minima del hueco al techo/suelo */
 #define SEPARACION_TUBOS     (PANTALLA_ANCHO / N_TUBOS + TUBO_ANCHO)
 #define PAJARO_X             30
 #define PAJARO_TAM           8
 
-/* CALIBRAR: fisica (unidades: px por tick a 30 Hz).
- * Con estos valores un aleteo sube unos 21 px (6+5+4+3+2+1). */
+/* fisica (px por tick a 30 Hz). La gravedad se suma cada 2 ticks para que
+ * caiga lento. Un aleteo sube unos 20 px (4+4+3+3+2+2+1+1) */
 #define GRAVEDAD             1
-#define IMPULSO_ALETEO       (-6)
-#define VEL_CAIDA_MAX        5       /* limite de caida para no atravesar el suelo */
-#define VELOCIDAD_TUBOS      2
+#define TICKS_GRAVEDAD       2
+#define IMPULSO_ALETEO       (-4)
+#define VEL_CAIDA_MAX        3       /* para no caer tan rapido */
+#define VELOCIDAD_TUBOS      1
 
 /* CALIBRAR: microfono. El reposo se mide solo al arrancar (calibrar_mic), asi
  * que hay que estar en silencio al encender. MIC_UMBRAL es cuanto debe superar
@@ -103,10 +103,15 @@ extern XIic  iic;            /* I2C: TMP006 (0x40) y OPT3001 (0x44)      */
 #define ACEL_REPOSO          512
 #define ACEL_UMBRAL          60
 
-#define COLOR_CIELO_DIA      CYAN
+/* la pantalla tiene rojo y azul cambiados (BGR): estos son los colores que se ven */
+#define AMARILLO             0x07FF
+#define CELESTE              0xFFE0
+#define ROJO                 0x001F
+
+#define COLOR_CIELO_DIA      CELESTE
 #define COLOR_CIELO_NOCHE    BLACK
 #define COLOR_TUBO           GREEN
-#define COLOR_PAJARO         YELLOW
+#define COLOR_PAJARO         AMARILLO
 
 /* ---------------------------------------------------------------------------
  *  Tipos (AC1: maquina de estados, AC2: structs)
@@ -178,6 +183,8 @@ u32 cuenta_int_luz = 0;    /* interrupciones de luz desde el encendido        */
 u16 opt_leido_config = 0;  /* registros del OPT3001 leidos de vuelta          */
 u16 opt_leido_bajo   = 0;
 u16 opt_leido_alto   = 0;
+u16 luz_bajo = 0;       /* limite dia -> noche (registro del OPT3001) */
+u16 luz_alto = 0;       /* limite noche -> dia */
 
 /* ---------------------------------------------------------------------------
  *  Prototipos
@@ -198,6 +205,7 @@ int  opt3001_escribir_reg(u8 reg, u16 valor);
 int  opt3001_leer_reg(u8 reg, u16 *valor);
 int  opt3001_configurar(u16 config, u16 lim_bajo, u16 lim_alto);
 u32  opt3001_a_centilux(u16 raw);
+u16  opt3001_codificar(u32 centilux);
 
 /* Sensores */
 void leer_sensores_adc(volatile Sensores *s);
@@ -242,11 +250,26 @@ int main(void)
     for (intento = 0x08; intento < 0x78; intento++)   /* despertar el bus: leer cada direccion */
         XIic_Recv(iic.BaseAddress, intento, &basura, 1, XIIC_STOP);
     for (intento = 0; intento < 3 && ok != XST_SUCCESS; intento++) {
-        ok = opt3001_configurar(OPT_CONFIG, OPT_UMBRAL_BAJO, OPT_UMBRAL_ALTO);
+        ok = opt3001_configurar(OPT_CONFIG, OPT_SIN_BAJO, OPT_SIN_ALTO);   /* sin avisos aun */
         if (ok != XST_SUCCESS) usleep(500000);
     }
     if (ok != XST_SUCCESS)
         xil_printf("OPT3001: fallo la configuracion\r\n");
+
+    /* luz de la pieza al encender -> limites de dia y noche */
+    {
+        u16 raw = 0;
+        u32 cl;
+        usleep(200000);                     /* una medicion tarda 100 ms */
+        opt3001_leer_reg(OPT_REG_RESULT, &raw);
+        cl = opt3001_a_centilux(raw);
+        if (cl < 200) cl = 200;             /* minimo 2 lux */
+        luz_bajo = opt3001_codificar(cl / 2);
+        luz_alto = opt3001_codificar(cl * 3 / 4);
+        xil_printf("Luz al encender: %d lux. Noche bajo %d, dia sobre %d\r\n",
+                   (int)(cl / 100), (int)(cl / 200), (int)(cl * 3 / 400));
+        opt3001_configurar(OPT_CONFIG, luz_bajo, OPT_SIN_ALTO);
+    }
 
     /* Nivel de silencio del microfono (antes de arrancar los timers, para que el
      * SPI del ADC no lo use nadie mas). Hacer silencio al encender. */
@@ -539,6 +562,17 @@ u32 opt3001_a_centilux(u16 raw)
     return ((u32)(raw & 0x0FFF)) << ((raw >> 12) & 0xF);
 }
 
+/* al reves: centilux -> registro (R de 12 bits, E sube hasta que quepa) */
+u16 opt3001_codificar(u32 centilux)
+{
+    u16 e = 0;
+    while (centilux > 0x0FFF && e < 11) {
+        centilux = centilux >> 1;
+        e++;
+    }
+    return (e << 12) | centilux;
+}
+
 /* =============================================================================
  *  Sensores
  * ============================================================================= */
@@ -616,12 +650,17 @@ void juego_reiniciar(Juego *j)
 void juego_actualizar(Juego *j, volatile Sensores *s)
 {
     int i;
+    static u8 cuenta_grav = 0;
     int vel_tubos = VELOCIDAD_TUBOS;
     int inclinacion = s->acx - ACEL_REPOSO;   /* CALIBRAR: puede ser acy */
 
     /* --- Pajaro: gravedad, aleteo y limites --------------------------------- */
     j->pajaro.y_ant = j->pajaro.y;
-    j->pajaro.vel  += GRAVEDAD;
+    cuenta_grav++;
+    if (cuenta_grav >= TICKS_GRAVEDAD) {      /* gravedad cada 2 ticks */
+        cuenta_grav = 0;
+        j->pajaro.vel += GRAVEDAD;
+    }
     if (j->pajaro.vel > VEL_CAIDA_MAX) j->pajaro.vel = VEL_CAIDA_MAX;
     if (detectar_aleteo(s)) j->pajaro.vel = IMPULSO_ALETEO;
     j->pajaro.y += j->pajaro.vel;
@@ -699,9 +738,9 @@ void manejar_evento_luz(Juego *j)
 
     j->modo_noche = !j->modo_noche;
     if (j->modo_noche)
-        opt3001_configurar(OPT_CONFIG, OPT_UMBRAL_BAJO_NOCHE, OPT_UMBRAL_ALTO_NOCHE);
+        opt3001_configurar(OPT_CONFIG, OPT_SIN_BAJO, luz_alto);
     else
-        opt3001_configurar(OPT_CONFIG, OPT_UMBRAL_BAJO, OPT_UMBRAL_ALTO);
+        opt3001_configurar(OPT_CONFIG, luz_bajo, OPT_SIN_ALTO);
 
     j->redibujar = 1;     /* cambia el color del cielo: repintar todo */
 
@@ -738,8 +777,8 @@ void dibujar_hud(u32 puntaje, int temp)
     pintar_rect(0, 0, PANTALLA_ANCHO - 1, HUD_ALTO - 1, BLACK);
     GUI_DisString_EN(2, 1, "Pts:", &Font12, BLACK, WHITE);
     GUI_DisNum(34, 1, (int32_t)puntaje, &Font12, BLACK, WHITE);
-    GUI_DisNum(90, 1, (int32_t)temp, &Font12, BLACK, YELLOW);
-    GUI_DisString_EN(112, 1, "C", &Font12, BLACK, YELLOW);
+    GUI_DisNum(90, 1, (int32_t)temp, &Font12, BLACK, AMARILLO);
+    GUI_DisString_EN(112, 1, "C", &Font12, BLACK, AMARILLO);
 }
 
 /* Abajo del menu: sensores en vivo, modo, int/s y registros del OPT3001
@@ -849,7 +888,7 @@ void dibujar_juego(Juego *j)
 void dibujar_game_over(Juego *j)
 {
     LCD_Clear(BLACK);
-    GUI_DisString_EN(20, 40, "GAME OVER", &Font16, BLACK, RED);
+    GUI_DisString_EN(20, 40, "GAME OVER", &Font16, BLACK, ROJO);
     GUI_DisString_EN(20, 70, "Puntaje:", &Font12, BLACK, WHITE);
     GUI_DisNum(90, 70, (int32_t)j->puntaje, &Font12, BLACK, WHITE);
     GUI_DisString_EN(20, 86, "Record:", &Font12, BLACK, WHITE);

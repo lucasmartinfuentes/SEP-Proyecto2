@@ -100,17 +100,17 @@ begin
 		axi_escribir(16#08#, 0);
 		axi_escribir(16#00#, 1);
 		medir_pwm(alto, total);
-		assert total = 100 and alto = 50
+		assert total = 100 and alto = 12
 			report "FALLA vol 0: alto=" & integer'image(alto) & " total=" & integer'image(total) severity error;
-		report "OK   vol 0: " & integer'image(alto) & " de " & integer'image(total) & " ciclos en alto (50 %)";
+		report "OK   vol 0: " & integer'image(alto) & " de " & integer'image(total) & " ciclos en alto (12,5 %)";
 
 		-- 3. Volumen minimo
 		axi_escribir(16#08#, 3);
 		medir_pwm(alto, total);   -- el primer pulso puede venir a medias tras el cambio
 		medir_pwm(alto, total);
-		assert total = 100 and alto = 6
+		assert total = 100 and alto = 1
 			report "FALLA vol 3: alto=" & integer'image(alto) & " total=" & integer'image(total) severity error;
-		report "OK   vol 3: " & integer'image(alto) & " de " & integer'image(total) & " ciclos en alto (6,25 %)";
+		report "OK   vol 3: " & integer'image(alto) & " de " & integer'image(total) & " ciclos en alto (1,6 %)";
 
 		-- 4. EN = 0
 		axi_escribir(16#00#, 0);

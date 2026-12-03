@@ -423,10 +423,10 @@ begin
 
 	-- volumen: cuanto rato de la onda esta en '1' (como AMPLITUD en BUZZER.vhd)
 	with volumen select alto <=
-	  shift_right(periodo, 1) when "00",     -- 50 %   (mas fuerte)
-	  shift_right(periodo, 2) when "01",     -- 25 %
-	  shift_right(periodo, 3) when "10",     -- 12,5 %
-	  shift_right(periodo, 4) when others;   -- 6,25 % (mas suave)
+	  shift_right(periodo, 3) when "00",     -- 12,5 % (mas fuerte)
+	  shift_right(periodo, 4) when "01",     -- 6,25 %
+	  shift_right(periodo, 5) when "10",     -- 3,1 %
+	  shift_right(periodo, 6) when others;   -- 1,6 %  (mas suave)
 
 	BUZZER_PWM  <= '1' when (sonando = '1') and (contador < alto) else '0';
 

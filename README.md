@@ -85,7 +85,8 @@ por segundo y cada `tempo` ticks escribe la nota siguiente del arreglo.
    Mientras suena el buzzer, el micrófono **se ignora**, porque escucha al buzzer (lo
    medimos: daba aplausos falsos). Por eso durante la partida solo suenan bips.
 5. **Día/noche:** el OPT3001 compara solo la luz con una ventana. De día avisa si baja de
-   20 lux; de noche, si sube de 60 lux. La diferencia (histéresis) evita que cambie
+   la mitad de la luz que había al encender; de noche, si sube de 3/4 de esa luz. La
+   diferencia (histéresis) evita que cambie
    todo el rato con luz intermedia.
 
 ### Qué es nuestro y qué se tomó (para la slide del diagrama)
@@ -107,11 +108,12 @@ por segundo y cada `tempo` ticks escribe la nota siguiente del arreglo.
 | Micrófono en silencio | 510–515 (de 0–1023) |
 | Temperatura de la pieza | 25–27 °C |
 | Luz con la pieza oscura | 2,16 lux → interrupción y modo noche |
+| Luz con la luz de la pieza prendida | ~9 lux en el sensor (por eso los límites ahora se miden al encender) |
 | Escritura AXI al IP (ILA) | 3 ciclos = 30 ns; dato 0x0004A10A = Mi4 (329,6 Hz) |
-| Testbench del IP | 50/100 ciclos en alto con volumen 0; 6/100 con volumen 3; apagado (EN=0) sin pulsos |
+| Testbench del IP | 12/100 ciclos en alto con volumen 0; 1/100 con volumen 3; apagado (EN=0) sin pulsos |
 | Notas medidas con micrófono | Sol, Do5, Si4, Re5 con error < 0,2 % |
 | SD | FAT32, monta y lee/escribe `record.txt` |
-| Recursos y timing | 4459 LUT (25,3 %), 5983 FF (17,0 %), 3 BRAM, 1,565 W, WNS +1,348 ns |
+| Recursos y timing | 4462 LUT (25,4 %), 5983 FF (17,0 %), 3 BRAM, 1,564 W, WNS +1,833 ns |
 | SD tras apagar | se leyó el récord guardado (6) |
 
 ## Pendiente
