@@ -43,7 +43,7 @@
 
 u32 canciones[2][LARGO] = {
 
-    /* MENU - estilo The Amazing Digital Circus */
+    /* MENU */
     {
         DO5, SOL4, MI4, SOL4,
         DO5, MI5, SOL5, MI5,

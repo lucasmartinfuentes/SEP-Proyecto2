@@ -11,7 +11,7 @@ textos con VSDC / Clipchamp / FilmForth.
 
 | Orden | Quién | Slides | Tiempo | Qué graba |
 | :---: | :--- | :--- | :---: | :--- |
-| 1 | **Lucas** | 1–8: portada, juego, diagramas, bloques propios/externos, flujo, checklist | ~4 min | Slides + Vivado abierto en el block design |
+| 1 | **Lucas** | 1–8: portada, juego, diagrama, bloques propios/externos, flujo, checklist y block design en Vivado | ~4 min | Slides + Vivado abierto en el block design |
 | 2 | **Daniel** | 9–19: las 7 actividades con su código, testbench e ILA | ~5–6 min | Slides + Vivado/Vitis en su PC (no necesita la placa) |
 | 3 | **Lucas** | 20: demo | ~2 min | Cámara a la Zybo + consola del PC |
 
@@ -22,9 +22,9 @@ Lo que pide la rúbrica y dónde se cumple:
 
 | Pide | Dónde |
 | :--- | :--- |
-| Diagrama de bloques en 1–3 slides, marcando qué es propio y qué no | Lucas, slides 3–6 |
-| Lista de las 10 actividades con su check | Lucas, slide 8 |
-| Vivado/Vitis: dónde está cada actividad | Daniel, slides 10–19 |
+| Diagrama de bloques en 1–3 slides, marcando qué es propio y qué no | Lucas, slides 3–5 (diagrama, propios, externos) |
+| Lista de las 10 actividades con su check | Lucas, slide 7 |
+| Vivado/Vitis: bloques conectados y dónde está cada actividad | Lucas, slide 8 (block design) y Daniel, slides 10–19 |
 | Funcionamiento en la Zybo | Lucas, slide 20 |
 | Originalidad: algo no visto, con su referencia | Daniel, slide 18 (SD con `xilffs`) |
 
@@ -44,14 +44,7 @@ Lo que pide la rúbrica y dónde se cumple:
 - Se basa en Flappy Bird; nuestro aporte es el control por sensores, la música por IP propio
   y el récord en la SD.
 
-### 3. Diagrama de bloques en Vivado (40 s)
-Mostrar la slide o, mejor, **Vivado abierto en el block design DEMO** con zoom.
-- Izquierda: el **ZYNQ7** (procesador ARM) y el **AXI Interconnect**, que reparte el bus AXI.
-- Derecha: los periféricos: 2 SPI (pantalla y ADC), IIC (sensores), 2 GPIO (pines de la
-  pantalla y aviso de luz), 2 timers, nuestro IP **axi_musica** y el **System ILA**.
-- **Concat:** junta las 3 interrupciones (2 timers y la luz) y las entrega al procesador.
-
-### 4. Diagrama del sistema (50 s)
+### 3. Diagrama del sistema (50 s)
 Recorrer de izquierda a derecha y leer los datos de las flechas:
 - Booster → PL: imagen RGB565 de 16 bits por SPI, muestras de 10 bits del ADC, registros de
   16 bits por I2C, aviso de luz de 1 bit.
@@ -60,21 +53,21 @@ Recorrer de izquierda a derecha y leer los datos de las flechas:
 - PC: consola UART para configurar la música; JTAG para el ILA. microSD: `record.txt`.
 - Los colores son las actividades y la cursiva dice de dónde sale cada bloque.
 
-### 5. Bloques propios (30 s)
+### 4. Bloques propios (30 s)
 - **axi_musica:** IP AXI4-Lite con 4 registros (encendido, período de la nota, volumen e ID).
   Partimos de la plantilla AXI de Vivado (Lab 3); el PWM se basa en el `BUZZER.vhd` de la
   AY10 y el registro ID de solo lectura en la AY6.
 - **En C:** `main.c` (juego, estados, sensores, dibujo, interrupciones), `musica.c` y
   `record_sd.c`. Más el testbench del IP.
 
-### 6. Bloques externos (30 s)
+### 5. Bloques externos (30 s)
 - IP de Xilinx: ZYNQ7, AXI Interconnect, Processor System Reset, timers, GPIO, Concat, ILA.
 - Plantilla del proyecto: los SPI, IIC y GPIO de la pantalla, y los drivers de pantalla, ADC
   e I2C (Lab 10, AY10, AY11).
 - La conexión timers + GPIO de luz + Concat se armó como en el Lab 7 y el proyecto Snake.
 - La librería `xilffs` para la SD no se vio en el curso (Daniel la explica).
 
-### 7. Diagrama de flujo (40 s)
+### 6. Diagrama de flujo (40 s)
 - **Arranque:** iniciar periféricos → escribir los registros del sensor de luz y medir la luz
   de la pieza → medir el micrófono en silencio → leer el récord de la SD → preguntar volumen
   y tempo por la consola → partir los timers.
@@ -85,9 +78,16 @@ Recorrer de izquierda a derecha y leer los datos de las flechas:
   → menú.
 - Mientras suena el buzzer el micrófono se ignora, porque lo escucha.
 
-### 8. Checklist (20 s)
+### 7. Checklist (20 s)
 "Logramos las 3 obligatorias y 4 complementarias: AC1, AC2, AC6 y AC7. No hicimos AC3, AC4
-ni AC5. Ahora Daniel explica cada actividad."
+ni AC5."
+
+### 8. Block design en Vivado (30 s)
+Mostrar **Vivado abierto en el block design DEMO** con zoom. Ya no repetir qué hace cada bloque
+(eso fue la slide 3, el diagrama): mostrar que son los mismos bloques y cómo se conectan.
+- Izquierda: el **ZYNQ7** y el **AXI Interconnect**, que lleva el bus AXI a cada periférico.
+- **Concat:** junta las 3 interrupciones (2 timers y la luz) y las entrega al procesador.
+- Cerrar: "Ahora Daniel muestra dónde está cada actividad en Vivado y Vitis."
 
 ---
 
@@ -171,14 +171,17 @@ micrófono en reposo).
 
 1. **Encender / cargar desde Vitis:** en la consola se ven los registros del OPT3001, la luz
    medida, "SD ok" y "Record: N".
-2. **Configurar** volumen y tempo por la consola (AO3).
+2. **Configurar** por la consola (AO3): apenas sale "Configurar musica?", apretar una tecla
+   antes de 5 s y después elegir volumen (0–3) y tempo (2–9).
 3. **Menú:** suena la melodía (AC6). Zoom a `Int/s T0:30 T1:200` (AO2) y `R1 R2 R3` (AO1).
 4. **Inclinar la placa:** cambia `Vel` (acelerómetro).
-5. **Tapar el sensor de luz:** pasa a NOCHE (interrupción de luz).
+5. **Tapar el sensor de luz:** en el menú cambia a `Modo:NOCHE` y sube `IntLuz` (interrupción
+   de luz). Destaparlo para volver a día.
 6. **Esperar que termine la melodía y aplaudir:** parte el juego (AC1). Jugar unos tubos: bip
    en cada punto.
 7. **Chocar:** GAME OVER y melodía de fin. Si se batió, se guarda el récord.
-8. **Apagar y prender:** el récord sigue (AC7).
+8. **Apagar, prender y volver a cargar desde Vitis:** el récord sigue (AC7). Sin la AC4, el
+   programa se pierde al apagar, pero el récord queda en la SD.
 
 ---
 

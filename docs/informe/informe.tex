@@ -50,7 +50,7 @@ Zynq, Zybo Z7, BoosterPack MKII, Flappy Bird, máquina de estados, interrupcione
 
 \PARstart{F}{lappy} por voz es un juego basado en Flappy Bird~\cite{flappy}, de un jugador, que se muestra en la pantalla de $128\times128$ píxeles de la BoosterPack. El jugador controla un pájaro que cae por la gravedad y que sube cada vez que se aplaude cerca del micrófono. Por la pantalla avanzan tubos con un hueco, y el jugador tiene que pasar el pájaro por el hueco sin chocar. Cada tubo que se pasa suma un punto y el juego termina al primer choque. Si se inclina la placa hacia un lado los tubos avanzan más rápido y hacia el otro más lento, y si se apaga la luz de la pieza el cielo se pone negro y el juego se vuelve más difícil. El aporte del grupo sobre el juego original es el control por sonido, inclinación y luz, la música generada por un IP propio y el récord guardado en la microSD.
 
-Para la implementación se dividió el trabajo entre la lógica programable (PL), hecha en Vivado, y el procesador (PS), programado en C en Vitis. El procesador lleva una máquina de estados con 3 estados (menú, jugando y fin de juego) que avanza en cada interrupción del Timer 0. Los bloques de la PL se comunican con el procesador por el bus AXI4-Lite, y las tres interrupciones llegan al controlador de interrupciones del PS~\cite{ug585}. La Fig. 1 resume la arquitectura, distinguiendo los bloques escritos por el grupo, los que vienen de la plantilla del curso y los IP de Xilinx.
+Para la implementación se dividió el trabajo entre la lógica programable (PL), hecha en Vivado, y el procesador (PS), programado en C en Vitis. El procesador lleva una máquina de estados con 3 estados (menú, jugando y fin de juego) que avanza en cada interrupción del Timer 0. Los bloques de la PL se comunican con el procesador por el bus AXI4-Lite, y las tres interrupciones llegan al controlador de interrupciones del PS~\cite{ug585}. La Fig.~\ref{fig:diagrama} resume la arquitectura, distinguiendo los bloques escritos por el grupo, los que vienen de la plantilla del curso y los IP de Xilinx.
 
 \begin{figure*}[t]
     \centering
@@ -60,7 +60,7 @@ Para la implementación se dividió el trabajo entre la lógica programable (PL)
 \end{figure*}
 
 \begin{itemize}
-        \item SPI de la pantalla y del ADC: dos AXI Quad SPI de la plantilla del proyecto~\cite{proy02,lab10}. Uno manda a la pantalla los píxeles en formato RGB565 (16 bits) y el otro lee del ADC de 10 bits el micrófono, el acelerómetro y el joystick.
+        \item SPI de la pantalla y del ADC: dos AXI Quad SPI de la plantilla del proyecto~\cite{proy02,lab10}. Uno manda a la pantalla los píxeles en formato RGB565 (16 bits) y el otro lee del ADC de 10 bits el micrófono y el acelerómetro.
 
         \item AXI IIC: lee el sensor de temperatura TMP006 y escribe y lee los registros del sensor de luz OPT3001, a 100 kHz~\cite{ayud10}.
 
@@ -77,7 +77,7 @@ Para la implementación se dividió el trabajo entre la lógica programable (PL)
         \item Programa en C: lleva la máquina de estados, lee los sensores, dibuja la pantalla, decide qué nota mandar al IP y guarda el récord en la microSD.
 \end{itemize}
 
-Los bloques de SPI, IIC y GPIO de la pantalla, junto con los drivers en C de la pantalla, el ADC y el I2C, vienen de la plantilla del proyecto~\cite{proy02}. El IP axi\_musica parte de la plantilla AXI4-Lite de Vivado vista en el LAB03~\cite{lab03}, su PWM se basa en el BUZZER.vhd de la AYUD10~\cite{ayud10} y el registro de identificación de solo lectura sigue la AYUD06~\cite{ayud06}. La escritura en la microSD usa la librería xilffs de Xilinx~\cite{xilffs,fatfs}, que no se vio en el curso.
+Los bloques de SPI, IIC y GPIO de la pantalla, junto con los drivers en C de la pantalla, el ADC y el I2C, vienen de la plantilla del proyecto~\cite{proy02}. El IP axi\_musica parte de la plantilla AXI4-Lite de Vivado vista en el LAB03~\cite{lab03}, su PWM se basa en el BUZZER.vhd de la AYUD10~\cite{ayud10} y el registro de identificación de solo lectura sigue la AYUD06~\cite{ayud06}. La escritura en la microSD usa la librería xilffs de Xilinx~\cite{xilffs,fatfs}, que no se vio en el curso. Los archivos escritos por el grupo son \textit{main.c}, \textit{musica.c/.h}, \textit{record\_sd.c/.h}, la lógica de usuario de \textit{axi\_musica\_v1\_0\_S00\_AXI.vhd} y el testbench \textit{tb\_axi\_musica.vhd}. De la plantilla solo se modificaron \textit{Delay.c} (se quitó un \textit{include} que choca con el BSP de Vitis 2020.1) y \textit{LCD\_GUI.h} (se borró una declaración repetida que no compilaba).
 
 \section{Actividades Realizadas (1.5 puntos)}
 \label{sec:actividades}
@@ -90,7 +90,7 @@ AO3 (100\%): El IP axi\_musica interactúa con el procesador por AXI4-Lite y con
 \\
 AC1 (100\%): La máquina de estados del juego tiene 3 estados: \textit{ESTADO\_MENU}, \textit{ESTADO\_JUGANDO} y \textit{ESTADO\_GAME\_OVER}. Con un aplauso se pasa del menú al juego, al chocar se pasa a fin de juego y con otro aplauso se vuelve al menú, pero solo después de 1,5 s para que el mismo ruido del choque no cuente.
 \\
-AC2 (100\%): Se usaron estructuras (\textit{Sensores}, \textit{Pajaro}, \textit{Tubo}, \textit{Juego} y \textit{Musica}), arreglos (los tubos y las notas de cada canción), funciones que reciben punteros, como \textit{juego\_actualizar(Juego *j, const Sensores *s)} y \textit{opt3001\_leer\_reg(u8 reg, u16 *valor)}, y macros como \textit{CARGA\_TIMER(hz)} y las constantes de calibración.
+AC2 (100\%): Se usaron estructuras (\textit{Sensores}, \textit{Pajaro}, \textit{Tubo}, \textit{Juego} y \textit{Musica}), arreglos (los tubos y las notas de cada canción), funciones que reciben punteros, como \textit{juego\_actualizar(Juego *j, volatile Sensores *s)} y \textit{opt3001\_leer\_reg(u8 reg, u16 *valor)}, y macros como \textit{CARGA\_TIMER(hz)} y las constantes de calibración.
 \\
 AC3 (0\%): No se implementó. El grupo decidió quedarse con 4 actividades complementarias y priorizar que las elegidas funcionaran bien en la placa.
 \\
@@ -116,7 +116,7 @@ Para validar axi\_musica se hizo un testbench que imita al procesador: escribe y
 \end{figure}
 
 \textbf{Captura de una interrupción con debug.}
-Se puso un breakpoint en \textit{handler\_luz} y se corrió el juego con la pieza a oscuras. La interrupción llegó apenas se programó la ventana del OPT3001, con 2,16 lux medidos, bajo el límite de día, y el procesador se detuvo en la línea 547 de main.c (Fig. 3). La pila de llamadas muestra el camino de la interrupción: \textit{IRQHandler} (vector de interrupción del ARM) llama a \textit{XScuGic\_InterruptHandler} (controlador de interrupciones), que llama a \textit{handler\_luz}. En ese momento \textit{cuenta\_int\_luz} valía 0 y los contadores de los timers también, porque fue la primera interrupción de luz y llegó antes de que partieran los timers. \pend{captura de Vitis con la pila y las variables}
+Se puso un breakpoint en \textit{handler\_luz} y, con el juego en el menú, se tapó el sensor de luz. La luz bajó de la mitad de la medida al encender, el OPT3001 bajó su pin INT y el procesador se detuvo en la línea \pend{N} de main.c (Fig.~\ref{fig:debug}). La pila de llamadas muestra el camino de la interrupción: \textit{IRQHandler} (vector de interrupción del ARM) llama a \textit{XScuGic\_InterruptHandler} (controlador de interrupciones), que llama a \textit{handler\_luz}. En ese momento \textit{cuenta\_int\_luz} valía \pend{N}, y \textit{modo\_noche} seguía en 0, porque el cambio a noche lo hace después el ciclo principal. \pend{captura de Vitis con la pila y las variables}
 
 \begin{figure}[h]
     \centering
@@ -126,7 +126,7 @@ Se puso un breakpoint en \textit{handler\_luz} y se corrió el juego con la piez
 \end{figure}
 
 \textbf{ILA junto al procesador.}
-Con el juego corriendo desde Vitis, se abrió el Hardware Manager de Vivado sin volver a programar la placa y se puso el trigger del ILA en una escritura a la dirección de PERIODO (0x04). En la Fig. 4 la escritura toma 3 ciclos (30 ns): en el ciclo 16 el procesador pone la dirección 0x4 y el dato 0x0004A10A con AWVALID y WVALID en 1, en el 17 el IP los acepta con AWREADY y WREADY, y en el 18 responde BVALID con BRESP = OKAY. El dato 0x0004A10A son 303.370 ciclos, o sea $100\,\text{MHz}/303.370 = 329{,}6$ Hz, que es la nota Mi de la melodía del menú, la misma que el programa debía escribir en ese momento. El juego escribe PERIODO en cada tick, así que hay 30 de estas escrituras por segundo.
+Con el juego corriendo desde Vitis, se abrió el Hardware Manager de Vivado sin volver a programar la placa y se puso el trigger del ILA en una escritura a la dirección de PERIODO (0x04). En la Fig.~\ref{fig:ila} la escritura toma 3 ciclos (30 ns): en el ciclo 16 el procesador pone la dirección 0x4 y el dato 0x0004A10A con AWVALID y WVALID en 1, en el 17 el IP los acepta con AWREADY y WREADY, y en el 18 responde BVALID con BRESP = OKAY. El dato 0x0004A10A son 303.370 ciclos, o sea $100\,\text{MHz}/303.370 = 329{,}6$ Hz, que es la nota Mi de la melodía del menú, la misma que el programa debía escribir en ese momento. El juego escribe PERIODO en cada tick, así que hay 30 de estas escrituras por segundo.
 
 \begin{figure*}[t]
     \centering
