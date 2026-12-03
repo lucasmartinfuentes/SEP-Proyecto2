@@ -1,146 +1,151 @@
-# Proyecto 2 · IEE2463 SEP
+# Flappy por voz · Proyecto 2 IEE2463 SEP · Grupo 9
 
-Proyecto final del curso Sistemas Electrónicos Programables (PUC, 2026-2), sobre una
-Zybo Z7-10 con la BoosterPack BOOSTXL-EDUMKII.
+Juego tipo Flappy Bird en una Zybo Z7-10 con la BoosterPack MKII. Este archivo es para
+nosotros: explica **qué hicimos, cómo y cómo funciona**, para poder contarlo en el video
+y en el informe. (El contexto detallado para la IA está en `CONTEXT.md`.)
 
-**Idea:** un juego tipo Flappy Bird controlado por sonido. El personaje sube cuando el
-micrófono detecta un aplauso o un soplido; la inclinación de la placa (acelerómetro)
-cambia la velocidad y tapar el sensor de luz activa un modo noche. El buzzer toca música
-generada por un IP Core propio.
+## El juego en 30 segundos
 
-## Estado (2-dic-2026)
+- Un **aplauso** (micrófono) hace subir al pájaro; si no, cae por la gravedad.
+- Los tubos avanzan y hay que pasar por el hueco. Cada tubo pasado = 1 punto + un **bip**.
+- **Inclinar la placa** (acelerómetro) hace que los tubos vayan más rápido o más lento.
+- **Apagar la luz** de la pieza (sensor OPT3001) pasa a **modo noche**: cielo negro y más
+  difícil. Prender la luz vuelve a día.
+- Al chocar: pantalla de fin, melodía de fin y el **récord se guarda en la microSD**.
+- Al encender, por la **consola del PC** se puede elegir volumen, tempo y canción del menú.
 
-| Parte | Estado |
-| :--- | :--- |
-| Vivado | Hardware final: `axi_musica` + VIO + System ILA, sin `BUZZER_0`. WNS +1,300 ns; 26,4 % LUT, 18,0 % FF, 5 % BRAM; 1,566 W |
-| IP `axi_musica` | Testbench `sim/tb_axi_musica.vhd`: 5 de 5 pruebas OK (`scripts/sim_axi_musica.bat`) |
-| Vitis | Plataforma con `xilffs` (SD). Compila sin warnings |
-| Placa | AO1, AO2, AO3, AC6, AC7 y el ILA probados en la Zybo. AC3 y el arreglo de aplausos falsos compilan pero no se han probado |
-| Boot | `boot/BOOT.bin` generado; falta grabarlo (`boot/grabar_qspi.bat`) |
-| Diagrama final | `docs/diagrama_final.drawio` y `.png` |
-| Informe | `docs/informe/informe.tex`: buscar `\pend` (lo que falta) |
+## Las 7 actividades que hacemos
 
-## Actividades del enunciado
+Elegimos 3 AO + 4 AC. AC3, AC4 y AC5 no se hacen (en el informe van al 0 %).
 
-| Actividad | Implementación | Estado |
-| :--- | :--- | :--- |
-| AO1 · LCD + 3 sensores + 2 registros | Juego en el LCD; mic, acelerómetro y luz; regs 0x01/0x02/0x03 del OPT3001 escritos y leídos de vuelta | Probado |
-| AO2 · 2 timers + interrupción de luz | Timer 0 a 30 Hz, Timer 1 a 200 Hz (medidos 30 y 200 exactos), INT del OPT3001 | Probado |
-| AO3 · IP por UART | `axi_musica` + `musica_pedir_config_uart(Musica *m)`, espera 5 s una tecla | Probado |
-| AC1 · Máquina de estados | Menú → juego → fin | Probado |
-| AC2 · structs, punteros, macros | `Juego`, `Tubo[]`, `Sensores`, `Musica`, funciones con punteros | Listo |
-| AC3 · joystick + temperatura | Joystick cambia la dificultad; con 2 °C más el hueco baja de 40 a 30 px | **Sin probar** |
-| AC4 · Boot QSPI | `boot/BOOT.bin` (FSBL + bit + elf) | **Falta grabar y probar** |
-| AC5 · ILA y VIO | ILA capturado (escritura a PERIODO, 3 ciclos). VIO | **Falta probar el VIO** |
-| AC6 · Música | Melodía en menú y fin, bip por punto; el mic se ignora mientras suena | **Falta probar con sonido** |
-| AC7 · SD | `record.txt` en la microSD (FAT32) | Lee y guarda; **falta probar apagar y prender** |
+| Actividad | Qué hace en el juego | Dónde está | Cómo mostrarla en el video |
+| :--- | :--- | :--- | :--- |
+| **AO1** pantalla + 3 sensores + 2 registros | Juego en el LCD; mic (aleteo), acelerómetro (velocidad), luz (noche). Se escriben 3 registros del OPT3001 y se leen de vuelta | `main.c`: `opt3001_configurar`, `dibujar_*`; SPI e IIC en Vivado | Menú: valores en vivo y línea `R1 R2 R3` con los registros leídos |
+| **AO2** 2 timers + interrupción de luz | Timer 0 = tick del juego (30 Hz). Timer 1 = lee el ADC (200 Hz). INT del OPT3001 = cambio día/noche | `axi_timer_0/1`, `axi_gpio_luz`, `xlconcat_0`; `handler_timers`, `handler_luz` | Menú: `Int/s T0:30 T1:200`; tapar el sensor → modo NOCHE y `IntLuz` sube |
+| **AO3** IP propio + función con punteros + config por UART | `axi_musica` genera el tono del buzzer. `musica_pedir_config_uart(Musica *m)` pide volumen, tempo y canción | `ip_repo/axi_musica_1.0`, `musica.c` | Consola al encender: contestar las 3 preguntas y escuchar el cambio |
+| **AC1** máquina de estados | MENÚ → JUGANDO → FIN → MENÚ | `switch (juego.estado)` en `main.c` | Jugar una partida completa |
+| **AC2** structs, arreglos, punteros, macros | `Juego`, `Pajaro`, `Tubo[3]`, `Sensores`, `Musica`; funciones con `Juego *j`; `CARGA_TIMER(hz)` | `main.c`, `musica.h` | Mostrar el código en Vitis |
+| **AC6** música | Melodía en el menú y en el fin, bip al sumar punto, otra melodía de noche | `musica.c` (arreglo de notas) + IP | Escuchar menú, punto y fin |
+| **AC7** microSD (originalidad) | Lee `record.txt` al encender y lo reescribe al batir el récord | `record_sd.c` (librería `xilffs`) | Batir el récord, apagar, prender: sigue ahí. Abrir `record.txt` en el PC |
 
-## Checklist con la placa (necesita manos y oídos)
+## Cómo funciona por dentro
 
-1. Cargar desde Vitis y escuchar: el menú toca una vez y se calla. Aplaudir: ¿parte el juego?
-   ¿Hay aplausos falsos con el bip? (consola: líneas `Aleteo`).
-2. Calibrar: `MIC_UMBRAL` con aplausos, `ACEL_REPOSO`/`ACEL_UMBRAL` con la placa plana e
-   inclinada, `JOY_CENTRO` con el joystick suelto (consola: `joy=`).
-3. AC3: mover el joystick en el menú (cambia FACIL/NORMAL/DIFICIL); calentar el TMP006 con
-   el dedo durante la partida (temperatura en rojo, huecos más chicos).
-4. AC7: batir el récord, apagar y prender: el récord se mantiene.
-5. AC5: en Vivado, Hardware Manager con el juego corriendo: VIO `probe_out0 = 1` silencia;
-   leer `nota_actual` (cambia con cada nota). Captura para el informe.
-6. Debug: captura de Vitis con breakpoint en `handler_luz` (pila y variables).
-7. AC4: `boot/grabar_qspi.bat`, apagar, JP5 en QSPI, encender sin PC.
-8. Grabar el video (5–15 min, sin personas).
+### Hardware (Vivado, la PL)
 
-## Cómo trabajar
-
-Requisitos: Vivado/Vitis **2020.1** (versión del curso), board files de Digilent y los
-drivers del cable (guía en `docs/instalar_vivado_2020.1.md`; los drivers se instalan con
-`docs/instalar_cable_drivers.bat` como administrador).
-
-Clonar en una ruta corta y fuera de OneDrive (OneDrive bloquea archivos durante la
-compilación y Windows limita las rutas a 260 caracteres), por ejemplo
-`C:\SEP\proyecto2`:
-
-```bat
-git clone https://github.com/lucasmartinfuentes/SEP-Proyecto2.git C:\SEP\proyecto2
+```
+Booster ──SPI──> pantalla        <── AXI Quad SPI 0 ──┐
+Booster ──SPI──> ADC (mic, acel) <── AXI Quad SPI 1 ──┤
+Booster ──I2C──> OPT3001, TMP006 <── AXI IIC ─────────┤  AXI Interconnect ── PS (ARM)
+OPT3001 INT ──1 bit──> AXI GPIO luz ──┐               │
+AXI Timer 0 (30 Hz) ──────────────────┼─> Concat ─────┼──── IRQ 61, 62, 63 ─> GIC
+AXI Timer 1 (200 Hz) ─────────────────┘               │
+axi_musica (IP propio) ──PWM──> buzzer (pin T14) <────┘
+System ILA: mira el bus AXI de axi_musica (solo para el informe)
 ```
 
-Los `.bat` de la raíz se usan con doble clic y buscan Xilinx en `C:\`, `D:\` o `E:\`.
+Todo corre a **100 MHz** (reloj FCLK0 del PS). Diagrama completo:
+`docs/diagrama_final.drawio` / `.png`.
 
-### Solo código C (sin abrir Vivado)
+### El IP `axi_musica` (lo más importante de explicar)
 
-1. Doble clic en **`crear_vitis.bat`**: crea `vitis\` desde `hw\P2_SEP.xsa` y compila.
-2. Abrir Vitis 2020.1 con el workspace `<repo>\vitis`.
-3. Programar: clic derecho en `P2_app` → *Run As → Launch Hardware*. Consola serial en
-   el COM de la Zybo a 115200 8N1.
+Es un periférico AXI4-Lite con 4 registros. El procesador escribe en ellos con
+`Xil_Out32(base + offset, valor)` (base `0x43C00000`).
 
-El código se edita en `vitis_src\` (es lo que se versiona). Lo editado dentro de Vitis
-(`vitis\P2_app\src`) se copia de vuelta a `vitis_src\` antes de hacer commit.
+| Offset | Registro | Qué es |
+| :--- | :--- | :--- |
+| 0x00 | CTRL | bit 0 = encendido |
+| 0x04 | PERIODO | cuántos ciclos de 100 MHz dura una onda de la nota |
+| 0x08 | VOLUMEN | 0 a 3: cuánto rato de la onda está en '1' |
+| 0x0C | ID | siempre `0x50320009`: el C lo lee al partir para saber que el IP está ahí |
 
-### Cambios de hardware (Vivado, por GUI)
+Cómo genera el sonido: un **contador** cuenta de 0 hasta PERIODO−1 y vuelve a 0, sin
+parar. La salida está en '1' mientras el contador es menor que PERIODO/2 (volumen 0),
+PERIODO/4, /8 o /16 (volumen 3). Eso es una **onda cuadrada** de frecuencia
+`100 MHz / PERIODO`. Ejemplo: La4 = 440 Hz → PERIODO = 227 273.
+Volumen bajo = pulso más angosto = suena más suave.
 
-1. Doble clic en **`abrir_vivado.bat`** (abre `vivado\P2_SEP.xpr`; no cerrar la
-   ventana negra, es la consola de Vivado).
-2. Editar el block design, constraints o IP con la GUI.
-3. *Generate Bitstream*.
-4. *File → Export → Export Hardware* → *Include bitstream* → guardar como
-   **`hw\P2_SEP.xsa`** (reemplazar).
-5. Commit de `vivado\` (solo se versionan las fuentes: `.xpr`, `.bd`, wrapper, `.xci`,
-   VHDL) y de `hw\P2_SEP.xsa`.
-6. En Vitis, actualizar la plataforma con el `.xsa` nuevo (clic derecho en `P2_plat` →
-   *Update Hardware Specification*) o borrar `vitis\` y correr `crear_vitis.bat`.
+El IP **solo toca una nota**. La melodía la decide el C: `musica_tick()` se llama 30 veces
+por segundo y cada `tempo` ticks escribe la nota siguiente del arreglo.
 
-La primera vez que se abre el proyecto en otro PC, Vivado regenera los productos del
-block design al compilar (los archivos generados no se versionan).
+### El programa (Vitis, el PS)
 
-### Regenerar desde cero (respaldo)
+1. **Arranque:** inicia pantalla, ADC, I2C, GPIO, timers e interrupciones (GIC). Escribe
+   los 3 registros del OPT3001 y los lee de vuelta. Mide el micrófono en silencio
+   (promedio de 64 muestras). Monta la SD y lee el récord. Lee el ID del IP de música y
+   pregunta la configuración por la consola (espera 5 s; si nadie responde, usa los
+   valores por defecto).
+2. **Interrupciones** (son cortas, solo levantan banderas o guardan datos):
+   - Timer 0 → `bandera_tick_juego = 1`.
+   - Timer 1 → lee el ADC y guarda el **pico** del micrófono (así no se pierde un aplauso
+     corto entre ticks).
+   - Luz → `bandera_evento_luz = 1`.
+3. **Ciclo principal:** espera la bandera del tick y en cada tick avanza la música, lee
+   luz y temperatura (cada 10 ticks, el I2C es lento) y ejecuta el estado actual.
+4. **Aplauso:** si el pico del mic se aleja más de `MIC_UMBRAL` del reposo, es aleteo.
+   Mientras suena el buzzer, el micrófono **se ignora**, porque escucha al buzzer (lo
+   medimos: daba aplausos falsos). Por eso durante la partida solo suenan bips.
+5. **Día/noche:** el OPT3001 compara solo la luz con una ventana. De día avisa si baja de
+   20 lux; de noche, si sube de 60 lux. La diferencia (histéresis) evita que cambie
+   todo el rato con luz intermedia.
 
-Si `vivado\` se rompe: borrar la carpeta y hacer doble clic en `regenerar_vivado.bat`.
-Recrea el proyecto desde la plantilla con `scripts\01_crear_proyecto.tcl` y
-`scripts\02_hw_avance.tcl`, compila y exporta `hw\P2_SEP.xsa`. **Descarta los cambios
-hechos por GUI** que no estén también en `02_hw_avance.tcl`.
+### Qué es nuestro y qué se tomó (para la slide del diagrama)
+
+| Pieza | Origen |
+| :--- | :--- |
+| SPI, IIC, GPIO de la pantalla y drivers `LCD_*`, `ADC`, `I2C` | Plantilla del curso (PROY02, Lab 10, AY10, AY11) |
+| 2 timers + GPIO de luz + Concat + GIC | Nuestro, basado en Lab 7 / AY7 y el proyecto Snake |
+| `axi_musica` | Nuestro. Plantilla AXI de Vivado (Lab 3), PWM como el `BUZZER.vhd` (AY10), registro ID como AY6 |
+| `main.c`, `musica.c`, `record_sd.c` | Nuestro |
+| SD | Librería `xilffs` de Xilinx (FatFs). **No se vio en el curso → punto de originalidad** |
+| ILA | IP de Xilinx, usado como en Lab 5 / AY4 |
+
+## Datos medidos (sirven para el informe y el video)
+
+| Qué | Valor |
+| :--- | :--- |
+| Interrupciones por segundo | Timer 0 = 30, Timer 1 = 200 (exactos) |
+| Micrófono en silencio | 510–515 (de 0–1023) |
+| Temperatura de la pieza | 25–27 °C |
+| Luz con la pieza oscura | 2,16 lux → interrupción y modo noche |
+| Escritura AXI al IP (ILA) | 3 ciclos = 30 ns; dato 0x0004A10A = Mi4 (329,6 Hz) |
+| Testbench del IP | 50/100 ciclos en alto con volumen 0; 6/100 con volumen 3; apagado (EN=0) sin pulsos |
+| Notas medidas con micrófono | Sol, Do5, Si4, Re5 con error < 0,2 % |
+| SD | FAT32, monta y lee/escribe `record.txt` |
+| Recursos y timing | 4459 LUT (25,3 %), 5983 FF (17,0 %), 3 BRAM, 1,565 W, WNS +1,348 ns |
+| SD tras apagar | se leyó el récord guardado (6) |
+
+## Pendiente
+
+- Probar con sonido que ya no hay aplausos falsos, y calibrar `MIC_UMBRAL`,
+  `ACEL_REPOSO` y `ACEL_UMBRAL` (constantes `CALIBRAR` en `main.c`).
+- Capturas para el informe: Vitis con breakpoint en `handler_luz`.
+- Informe: completar lo marcado `\pend` (en rojo).
+- Entrega: `.zip` de Vivado + Vitis (probarlo en el otro PC), OneDrive y `9.pdf`.
+
+## Cómo correrlo
+
+Requisitos: Vivado/Vitis **2020.1**, repo en una ruta corta fuera de OneDrive
+(ej. `C:\SEP\proyecto2`). Siempre `git pull` **antes** de editar.
+
+- **Simular el IP:** doble clic en `scripts\sim_axi_musica.bat` (5 pruebas, deben decir OK).
+- **Vivado:** `abrir_vivado.bat`. Si se cambia el hardware: *Generate Bitstream* y
+  *Export Hardware* (con bitstream) a `hw\P2_SEP.xsa`.
+- **Vitis:** `crear_vitis.bat` crea `vitis\` desde `hw\P2_SEP.xsa` (con la librería de la
+  SD) y compila. Abrir Vitis con ese workspace y *Run As → Launch Hardware*. Consola en el
+  COM de la Zybo a 115200.
+- El código se edita en `vitis_src\` (lo que se versiona) y se copia a `vitis\P2_app\src`.
+- Si `vivado\` se rompe: borrarla y correr `regenerar_vivado.bat` (scripts 01, 02, 05, 03).
 
 ## Estructura
 
 | Ruta | Contenido |
 | :--- | :--- |
-| `vivado/P2_SEP.xpr` | Proyecto de Vivado (se abre con la GUI) |
-| `hw/P2_SEP.xsa` | Hardware exportado con bitstream; es lo que usa Vitis |
-| `vitis_src/` | Código C: drivers de la plantilla (LCD, ADC, I2C, Delay) y `main.c` |
-| `constraints/` | `.xdc` de la plantilla + pin U15 (INT del OPT3001) + reloj de 125 MHz |
-| `ip_repo/` | IP Cores propios (por ahora la base `BUZZER_1.0`) |
-| `plantilla/` | `Proyecto_Base_Booster_2025` oficial (repo PROY02). No se edita |
-| `scripts/` | Tcl de respaldo: crear proyecto (01, 02), compilar (03), Vitis (04) |
-| `*.bat` | Accesos de doble clic: abrir Vivado, crear Vitis, regenerar desde cero |
-| `docs/` | Guías de instalación |
-| `CONTEXT.md` | Contexto completo del curso y del proyecto para usar con una IA |
-
-## Hardware
-
-| Bloque | Base | IRQ (GIC) | Uso |
-| :--- | :--- | :--- | :--- |
-| `axi_timer_0` | `0x4280_0000` | 61 | Tick del juego |
-| `axi_timer_1` | `0x4281_0000` | 62 | Muestreo del ADC |
-| `axi_gpio_luz` | `0x4121_0000` | 63 | INT del OPT3001 (pin U15) |
-| `axi_quad_spi_0` | plantilla | – | Pantalla |
-| `axi_quad_spi_1` | plantilla | – | ADC: joystick, acelerómetro, micrófono |
-| `axi_iic_0` | plantilla | – | TMP006 (0x40) y OPT3001 (0x44) |
-| `BUZZER_0` | plantilla | – | Módulo RTL sin AXI (botones de la Booster → tono y volumen), reloj de 125 MHz |
-
-Reloj de los periféricos AXI: 100 MHz (FCLK0). CPU: 667 MHz. En C se usan las macros de
-`xparameters.h` (`XPAR_FABRIC_..._INTR`), no los números.
-
-## Notas
-
-- La plantilla de Vitis no compilaba en 2020.1. Se corrigieron dos archivos:
-  `LCD_GUI.h` (declaración duplicada del arreglo `intro`) y `Delay.c` (`<unistd.h>`
-  chocaba con `sleep.h`).
-- El `.xdc` de la plantilla no restringía el reloj de 125 MHz (`create_clock` comentado
-  y con otro nombre de puerto), así que el `BUZZER` quedaba sin análisis de timing. Se
-  agregó el `create_clock`.
-- Advertencias que quedan y son de la plantilla: CKLD-2 (el reloj de 125 MHz no pasa por
-  un buffer global), BUFC-1 (entradas del SPI del ADC sin uso) y TIMING-18 (pines sin
-  input/output delay). No afectan el funcionamiento.
-- `read_opt()` de `I2C.c` reescribe la configuración del OPT3001 en cada lectura; por
-  eso `main.c` usa sus propias funciones de lectura/escritura de registros.
-- Los botones de la Booster están conectados al módulo `BUZZER`, no al procesador. Para
-  leerlos desde C hay que pasarlos a un AXI GPIO o al IP de música.
+| `vitis_src/` | C: `main.c`, `musica.c/.h`, `record_sd.c/.h` (nuestros) y drivers de la plantilla |
+| `ip_repo/axi_musica_1.0/` | IP propio (VHDL en `hdl/`) |
+| `sim/tb_axi_musica.vhd` | Testbench del IP |
+| `vivado/`, `hw/P2_SEP.xsa` | Proyecto de Vivado y hardware exportado |
+| `constraints/` | Pines (T14 buzzer, U15 INT de luz, SPI, I2C) |
+| `scripts/` | Tcl: 01–02 avance, 05 hardware final, 03 compilar, 04 Vitis |
+| `docs/diagrama_final.*` | Diagrama de bloques |
+| `docs/informe/` | Informe en LaTeX (subir la carpeta a Overleaf) |
+| `CONTEXT.md` | Contexto completo para la IA |

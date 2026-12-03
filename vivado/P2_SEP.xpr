@@ -76,44 +76,38 @@
           <Attr Name="UsedIn" Val="implementation"/>
           <Attr Name="UsedIn" Val="simulation"/>
         </FileInfo>
-        <CompFileExtendedInfo CompFileName="DEMO.bd" FileRelPathName="ip/DEMO_axi_quad_spi_1_0/DEMO_axi_quad_spi_1_0.xci">
-          <Proxy FileSetName="DEMO_axi_quad_spi_1_0"/>
-        </CompFileExtendedInfo>
         <CompFileExtendedInfo CompFileName="DEMO.bd" FileRelPathName="ip/DEMO_axi_gpio_0_0/DEMO_axi_gpio_0_0.xci">
           <Proxy FileSetName="DEMO_axi_gpio_0_0"/>
-        </CompFileExtendedInfo>
-        <CompFileExtendedInfo CompFileName="DEMO.bd" FileRelPathName="ip/DEMO_axi_timer_1_0/DEMO_axi_timer_1_0.xci">
-          <Proxy FileSetName="DEMO_axi_timer_1_0"/>
-        </CompFileExtendedInfo>
-        <CompFileExtendedInfo CompFileName="DEMO.bd" FileRelPathName="ip/DEMO_processing_system7_0_0/DEMO_processing_system7_0_0.xci">
-          <Proxy FileSetName="DEMO_processing_system7_0_0"/>
-        </CompFileExtendedInfo>
-        <CompFileExtendedInfo CompFileName="DEMO.bd" FileRelPathName="ip/DEMO_axi_iic_0_1/DEMO_axi_iic_0_1.xci">
-          <Proxy FileSetName="DEMO_axi_iic_0_1"/>
-        </CompFileExtendedInfo>
-        <CompFileExtendedInfo CompFileName="DEMO.bd" FileRelPathName="ip/DEMO_xbar_0/DEMO_xbar_0.xci">
-          <Proxy FileSetName="DEMO_xbar_0"/>
         </CompFileExtendedInfo>
         <CompFileExtendedInfo CompFileName="DEMO.bd" FileRelPathName="ip/DEMO_rst_ps7_0_50M_0/DEMO_rst_ps7_0_50M_0.xci">
           <Proxy FileSetName="DEMO_rst_ps7_0_50M_0"/>
         </CompFileExtendedInfo>
+        <CompFileExtendedInfo CompFileName="DEMO.bd" FileRelPathName="ip/DEMO_xbar_0/DEMO_xbar_0.xci">
+          <Proxy FileSetName="DEMO_xbar_0"/>
+        </CompFileExtendedInfo>
+        <CompFileExtendedInfo CompFileName="DEMO.bd" FileRelPathName="ip/DEMO_axi_timer_1_0/DEMO_axi_timer_1_0.xci">
+          <Proxy FileSetName="DEMO_axi_timer_1_0"/>
+        </CompFileExtendedInfo>
+        <CompFileExtendedInfo CompFileName="DEMO.bd" FileRelPathName="ip/DEMO_axi_iic_0_1/DEMO_axi_iic_0_1.xci">
+          <Proxy FileSetName="DEMO_axi_iic_0_1"/>
+        </CompFileExtendedInfo>
         <CompFileExtendedInfo CompFileName="DEMO.bd" FileRelPathName="ip/DEMO_axi_timer_0_0/DEMO_axi_timer_0_0.xci">
           <Proxy FileSetName="DEMO_axi_timer_0_0"/>
+        </CompFileExtendedInfo>
+        <CompFileExtendedInfo CompFileName="DEMO.bd" FileRelPathName="ip/DEMO_axi_quad_spi_0_0/DEMO_axi_quad_spi_0_0.xci">
+          <Proxy FileSetName="DEMO_axi_quad_spi_0_0"/>
+        </CompFileExtendedInfo>
+        <CompFileExtendedInfo CompFileName="DEMO.bd" FileRelPathName="ip/DEMO_processing_system7_0_0/DEMO_processing_system7_0_0.xci">
+          <Proxy FileSetName="DEMO_processing_system7_0_0"/>
+        </CompFileExtendedInfo>
+        <CompFileExtendedInfo CompFileName="DEMO.bd" FileRelPathName="ip/DEMO_axi_quad_spi_1_0/DEMO_axi_quad_spi_1_0.xci">
+          <Proxy FileSetName="DEMO_axi_quad_spi_1_0"/>
         </CompFileExtendedInfo>
         <CompFileExtendedInfo CompFileName="DEMO.bd" FileRelPathName="ip/DEMO_axi_gpio_luz_0/DEMO_axi_gpio_luz_0.xci">
           <Proxy FileSetName="DEMO_axi_gpio_luz_0"/>
         </CompFileExtendedInfo>
-        <CompFileExtendedInfo CompFileName="DEMO.bd" FileRelPathName="ip/DEMO_system_ila_0_0/DEMO_system_ila_0_0.xci">
-          <Proxy FileSetName="DEMO_system_ila_0_0"/>
-        </CompFileExtendedInfo>
         <CompFileExtendedInfo CompFileName="DEMO.bd" FileRelPathName="ip/DEMO_axi_musica_0_0/DEMO_axi_musica_0_0.xci">
           <Proxy FileSetName="DEMO_axi_musica_0_0"/>
-        </CompFileExtendedInfo>
-        <CompFileExtendedInfo CompFileName="DEMO.bd" FileRelPathName="ip/DEMO_vio_0_0/DEMO_vio_0_0.xci">
-          <Proxy FileSetName="DEMO_vio_0_0"/>
-        </CompFileExtendedInfo>
-        <CompFileExtendedInfo CompFileName="DEMO.bd" FileRelPathName="ip/DEMO_axi_quad_spi_0_0/DEMO_axi_quad_spi_0_0.xci">
-          <Proxy FileSetName="DEMO_axi_quad_spi_0_0"/>
         </CompFileExtendedInfo>
       </File>
       <File Path="$PSRCDIR/sources_1/bd/DEMO/hdl/DEMO_wrapper.vhd">
@@ -222,18 +216,6 @@
     <FileSet Name="DEMO_axi_timer_0_0" Type="BlockSrcs" RelSrcDir="$PSRCDIR/DEMO_axi_timer_0_0">
       <Config>
         <Option Name="TopModule" Val="DEMO_axi_timer_0_0"/>
-        <Option Name="UseBlackboxStub" Val="1"/>
-      </Config>
-    </FileSet>
-    <FileSet Name="DEMO_system_ila_0_0" Type="BlockSrcs" RelSrcDir="$PSRCDIR/DEMO_system_ila_0_0">
-      <Config>
-        <Option Name="TopModule" Val="DEMO_system_ila_0_0"/>
-        <Option Name="UseBlackboxStub" Val="1"/>
-      </Config>
-    </FileSet>
-    <FileSet Name="DEMO_vio_0_0" Type="BlockSrcs" RelSrcDir="$PSRCDIR/DEMO_vio_0_0">
-      <Config>
-        <Option Name="TopModule" Val="DEMO_vio_0_0"/>
         <Option Name="UseBlackboxStub" Val="1"/>
       </Config>
     </FileSet>
@@ -373,29 +355,11 @@
       <Report Name="ROUTE_DESIGN.REPORT_METHODOLOGY" Enabled="1"/>
       <RQSFiles/>
     </Run>
-    <Run Id="DEMO_system_ila_0_0_synth_1" Type="Ft3:Synth" SrcSet="DEMO_system_ila_0_0" Part="xc7z010clg400-1" ConstrsSet="DEMO_system_ila_0_0" Description="Vivado Synthesis Defaults" AutoIncrementalCheckpoint="false" WriteIncrSynthDcp="false" Dir="$PRUNDIR/DEMO_system_ila_0_0_synth_1" IncludeInArchive="true">
-      <Strategy Version="1" Minor="2">
-        <StratHandle Name="Vivado Synthesis Defaults" Flow="Vivado Synthesis 2020"/>
-        <Step Id="synth_design"/>
-      </Strategy>
-      <GeneratedRun Dir="$PRUNDIR" File="gen_run.xml"/>
-      <ReportStrategy Name="Vivado Synthesis Default Reports" Flow="Vivado Synthesis 2020"/>
-      <Report Name="ROUTE_DESIGN.REPORT_METHODOLOGY" Enabled="1"/>
-      <RQSFiles/>
-    </Run>
-    <Run Id="DEMO_vio_0_0_synth_1" Type="Ft3:Synth" SrcSet="DEMO_vio_0_0" Part="xc7z010clg400-1" ConstrsSet="DEMO_vio_0_0" Description="Vivado Synthesis Defaults" AutoIncrementalCheckpoint="false" WriteIncrSynthDcp="false" Dir="$PRUNDIR/DEMO_vio_0_0_synth_1" IncludeInArchive="true">
-      <Strategy Version="1" Minor="2">
-        <StratHandle Name="Vivado Synthesis Defaults" Flow="Vivado Synthesis 2020"/>
-        <Step Id="synth_design"/>
-      </Strategy>
-      <GeneratedRun Dir="$PRUNDIR" File="gen_run.xml"/>
-      <ReportStrategy Name="Vivado Synthesis Default Reports" Flow="Vivado Synthesis 2020"/>
-      <Report Name="ROUTE_DESIGN.REPORT_METHODOLOGY" Enabled="1"/>
-      <RQSFiles/>
-    </Run>
     <Run Id="DEMO_axi_musica_0_0_synth_1" Type="Ft3:Synth" SrcSet="DEMO_axi_musica_0_0" Part="xc7z010clg400-1" ConstrsSet="DEMO_axi_musica_0_0" Description="Vivado Synthesis Defaults" AutoIncrementalCheckpoint="false" WriteIncrSynthDcp="false" Dir="$PRUNDIR/DEMO_axi_musica_0_0_synth_1" IncludeInArchive="true">
       <Strategy Version="1" Minor="2">
-        <StratHandle Name="Vivado Synthesis Defaults" Flow="Vivado Synthesis 2020"/>
+        <StratHandle Name="Vivado Synthesis Defaults" Flow="Vivado Synthesis 2020">
+          <Desc>Vivado Synthesis Defaults</Desc>
+        </StratHandle>
         <Step Id="synth_design"/>
       </Strategy>
       <GeneratedRun Dir="$PRUNDIR" File="gen_run.xml"/>
@@ -591,43 +555,11 @@
       <Report Name="ROUTE_DESIGN.REPORT_METHODOLOGY" Enabled="1"/>
       <RQSFiles/>
     </Run>
-    <Run Id="DEMO_system_ila_0_0_impl_1" Type="Ft2:EntireDesign" Part="xc7z010clg400-1" ConstrsSet="DEMO_system_ila_0_0" Description="Default settings for Implementation." AutoIncrementalCheckpoint="false" WriteIncrSynthDcp="false" SynthRun="DEMO_system_ila_0_0_synth_1" IncludeInArchive="false" GenFullBitstream="true">
-      <Strategy Version="1" Minor="2">
-        <StratHandle Name="Vivado Implementation Defaults" Flow="Vivado Implementation 2020"/>
-        <Step Id="init_design"/>
-        <Step Id="opt_design"/>
-        <Step Id="power_opt_design"/>
-        <Step Id="place_design"/>
-        <Step Id="post_place_power_opt_design"/>
-        <Step Id="phys_opt_design"/>
-        <Step Id="route_design"/>
-        <Step Id="post_route_phys_opt_design"/>
-        <Step Id="write_bitstream"/>
-      </Strategy>
-      <ReportStrategy Name="Vivado Implementation Default Reports" Flow="Vivado Implementation 2020"/>
-      <Report Name="ROUTE_DESIGN.REPORT_METHODOLOGY" Enabled="1"/>
-      <RQSFiles/>
-    </Run>
-    <Run Id="DEMO_vio_0_0_impl_1" Type="Ft2:EntireDesign" Part="xc7z010clg400-1" ConstrsSet="DEMO_vio_0_0" Description="Default settings for Implementation." AutoIncrementalCheckpoint="false" WriteIncrSynthDcp="false" SynthRun="DEMO_vio_0_0_synth_1" IncludeInArchive="false" GenFullBitstream="true">
-      <Strategy Version="1" Minor="2">
-        <StratHandle Name="Vivado Implementation Defaults" Flow="Vivado Implementation 2020"/>
-        <Step Id="init_design"/>
-        <Step Id="opt_design"/>
-        <Step Id="power_opt_design"/>
-        <Step Id="place_design"/>
-        <Step Id="post_place_power_opt_design"/>
-        <Step Id="phys_opt_design"/>
-        <Step Id="route_design"/>
-        <Step Id="post_route_phys_opt_design"/>
-        <Step Id="write_bitstream"/>
-      </Strategy>
-      <ReportStrategy Name="Vivado Implementation Default Reports" Flow="Vivado Implementation 2020"/>
-      <Report Name="ROUTE_DESIGN.REPORT_METHODOLOGY" Enabled="1"/>
-      <RQSFiles/>
-    </Run>
     <Run Id="DEMO_axi_musica_0_0_impl_1" Type="Ft2:EntireDesign" Part="xc7z010clg400-1" ConstrsSet="DEMO_axi_musica_0_0" Description="Default settings for Implementation." AutoIncrementalCheckpoint="false" WriteIncrSynthDcp="false" SynthRun="DEMO_axi_musica_0_0_synth_1" IncludeInArchive="false" GenFullBitstream="true">
       <Strategy Version="1" Minor="2">
-        <StratHandle Name="Vivado Implementation Defaults" Flow="Vivado Implementation 2020"/>
+        <StratHandle Name="Vivado Implementation Defaults" Flow="Vivado Implementation 2020">
+          <Desc>Default settings for Implementation.</Desc>
+        </StratHandle>
         <Step Id="init_design"/>
         <Step Id="opt_design"/>
         <Step Id="power_opt_design"/>

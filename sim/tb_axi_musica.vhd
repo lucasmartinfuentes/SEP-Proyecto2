@@ -6,8 +6,7 @@
 --    1. Leer ID (0x0C) -> 0x50320009.
 --    2. PERIODO = 100, VOLUMEN = 0, EN = 1 -> periodo 100 ciclos, 50 en alto.
 --    3. VOLUMEN = 3                        -> 6 ciclos en alto (100 >> 4).
---    4. vio_mute = 1                       -> sin pulsos y nota_actual = 0.
---    5. EN = 0                             -> sin pulsos.
+--    4. EN = 0                             -> sin pulsos.
 --  Se usa un periodo de 100 ciclos (1 MHz) en vez de una nota real (~200 000
 --  ciclos) para que la simulacion sea corta; la logica es la misma.
 --
@@ -29,15 +28,14 @@ architecture sim of tb_axi_musica is
 	signal awready, wready, bvalid, arready, rvalid : std_logic;
 	signal wdata, rdata : std_logic_vector(31 downto 0) := (others => '0');
 	signal bresp, rresp : std_logic_vector(1 downto 0);
-	signal pwm, mute : std_logic := '0';
-	signal nota : std_logic_vector(19 downto 0);
+	signal pwm : std_logic := '0';
 	signal fin : boolean := false;
 begin
 	clk <= not clk after T_CLK / 2 when not fin;
 
 	dut : entity work.axi_musica_v1_0
 		port map (
-			BUZZER_PWM => pwm, vio_mute => mute, nota_actual => nota,
+			BUZZER_PWM => pwm,
 			s00_axi_aclk => clk, s00_axi_aresetn => resetn,
 			s00_axi_awaddr => awaddr, s00_axi_awprot => "000", s00_axi_awvalid => awvalid,
 			s00_axi_awready => awready, s00_axi_wdata => wdata, s00_axi_wstrb => "1111",
@@ -116,7 +114,6 @@ begin
 		assert total = 100 and alto = 50
 			report "FALLA vol 0: alto=" & integer'image(alto) & " total=" & integer'image(total) severity error;
 		report "OK   vol 0: " & integer'image(alto) & " de " & integer'image(total) & " ciclos en alto (50 %)";
-		assert to_integer(unsigned(nota)) = 100 report "FALLA nota_actual" severity error;
 
 		-- 3. Volumen minimo
 		axi_escribir(16#08#, 3);
@@ -126,14 +123,7 @@ begin
 			report "FALLA vol 3: alto=" & integer'image(alto) & " total=" & integer'image(total) severity error;
 		report "OK   vol 3: " & integer'image(alto) & " de " & integer'image(total) & " ciclos en alto (6,25 %)";
 
-		-- 4. Silencio forzado por el VIO
-		mute <= '1';
-		wait until rising_edge(clk);
-		revisar_silencio(300, "vio_mute");
-		assert unsigned(nota) = 0 report "FALLA nota_actual con mute" severity error;
-		mute <= '0';
-
-		-- 5. EN = 0
+		-- 4. EN = 0
 		axi_escribir(16#00#, 0);
 		wait until rising_edge(clk);
 		revisar_silencio(300, "EN = 0");

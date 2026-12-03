@@ -34,11 +34,11 @@
 \corresp{SI Autorizo que mi proyecto (tal como ha sido entregado, sin nota ni comentarios de evaluación) sea publicado en un repositorio para pueda servir de guía y ser mejorado en proyectos de futuros estudiantes.}
 
 \begin{abstract}
-Este proyecto es una creación inspirada en el juego Flappy Bird, con los siguientes cambios: el pájaro sube con un aplauso que capta el micrófono de la BoosterPack MKII, la inclinación de la placa cambia la velocidad de los tubos y la luz del ambiente pasa el juego a modo noche. Se usó la Zybo Z7-10 con el procesador ARM programado en C, dos AXI Timer que interrumpen a 30 Hz (juego) y 200 Hz (lectura del ADC) y la interrupción del sensor de luz OPT3001, programado por I2C con una ventana de 20 a 60 lux. Además se creó el IP \textit{axi\_musica}, que genera por PWM la nota y el volumen que el procesador escribe en sus registros AXI4-Lite, configurado desde la consola UART. Cada estado tiene su melodía, el récord se guarda en una microSD y el juego arranca solo desde la QSPI. En la placa se midieron 30 y 200 interrupciones por segundo, y en simulación el IP dejó la salida en alto 50 y 6 de cada 100 ciclos con volumen 0 y 3. \pend{dato del ILA y frecuencia medida, sin pasar 250 palabras}
+Este proyecto es una creación inspirada en el juego Flappy Bird, con los siguientes cambios: el pájaro sube con un aplauso que capta el micrófono de la BoosterPack MKII, la inclinación de la placa cambia la velocidad de los tubos y la luz del ambiente pasa el juego a modo noche. Se usó la Zybo Z7-10 con el procesador ARM programado en C, dos AXI Timer que interrumpen a 30 Hz (juego) y 200 Hz (lectura del ADC) y la interrupción del sensor de luz OPT3001, programado por I2C con una ventana de 20 a 60 lux. Además se creó el IP \textit{axi\_musica}, que genera por PWM la nota y el volumen que el procesador escribe en sus registros AXI4-Lite, configurado desde la consola UART. El menú y el fin de juego tienen su melodía y el récord se guarda en una microSD. En la placa se midieron 30 y 200 interrupciones por segundo, y en simulación el IP dejó la salida en alto 50 y 6 de cada 100 ciclos con volumen 0 y 3. \pend{dato del ILA y frecuencia medida, sin pasar 250 palabras}
 \end{abstract}
 
 \begin{keywords}
-Zynq, Zybo Z7, BoosterPack MKII, Flappy Bird, máquina de estados, interrupciones, AXI Timer, I2C, SPI, OPT3001, IP core, AXI4-Lite, PWM, buzzer, UART, microSD, FatFs, boot QSPI, VIO, ILA
+Zynq, Zybo Z7, BoosterPack MKII, Flappy Bird, máquina de estados, interrupciones, AXI Timer, I2C, SPI, OPT3001, IP core, AXI4-Lite, PWM, buzzer, UART, microSD, FatFs, ILA
 \end{keywords}
 
 \titlepgskip=-15pt
@@ -72,7 +72,7 @@ Para la implementación se dividió el trabajo entre la lógica programable (PL)
 
         \item axi\_musica: IP propio con 4 registros (CTRL, PERIODO, VOLUMEN e ID). Genera la onda cuadrada del buzzer con un contador que cuenta hasta PERIODO, y el volumen cambia cuánto tiempo la salida queda en alto.
 
-        \item VIO e ILA: el ILA mira el bus AXI de axi\_musica y el VIO permite silenciar el buzzer y leer qué nota está sonando, ambos desde el computador.
+        \item System ILA: mira el bus AXI de axi\_musica mientras corre el juego. No es una actividad: se usó para validar el IP en la sección de resultados.
 
         \item Programa en C: lleva la máquina de estados, lee los sensores, dibuja la pantalla, decide qué nota mandar al IP y guarda el récord en la microSD.
 \end{itemize}
@@ -86,27 +86,27 @@ AO1 (\pend{100}\%): La pantalla muestra el juego (pájaro, tubos, puntaje, réco
 \\
 AO2 (\pend{100}\%): El Timer 0 interrumpe a 30 Hz y el Timer 1 a 200 Hz, ambos contando hacia abajo y recargándose solos. El sensor de luz genera una interrupción cuando la luz sale de la ventana: de día, bajo 20 lux pasa a noche, y de noche, sobre 60 lux vuelve a día. La diferencia entre ambos límites evita que el modo cambie una y otra vez con luz intermedia. En pantalla se muestran las interrupciones por segundo de cada timer y cuántas interrupciones de luz han llegado.
 \\
-AO3 (\pend{100}\%): El IP axi\_musica interactúa con el procesador por AXI4-Lite y con el buzzer de la BoosterPack. La función \textit{musica\_pedir\_config\_uart(Musica *m)} recibe un puntero a la estructura del IP, pide por la consola UART~\cite{ayud09} el volumen, el tempo y la canción, revisa que estén en rango y escribe los registros. Si en 5 segundos no se aprieta ninguna tecla usa valores por defecto, para que el juego igual parta cuando arranca solo desde la QSPI.
+AO3 (\pend{100}\%): El IP axi\_musica interactúa con el procesador por AXI4-Lite y con el buzzer de la BoosterPack. La función \textit{musica\_pedir\_config\_uart(Musica *m)} recibe un puntero a la estructura del IP, pide por la consola UART~\cite{ayud09} el volumen, el tempo y la canción, revisa que estén en rango y escribe los registros. Si en 5 segundos no se aprieta ninguna tecla usa valores por defecto, para que el juego igual parta cuando no hay un computador conectado.
 \\
 AC1 (\pend{100}\%): La máquina de estados del juego tiene 3 estados: \textit{ESTADO\_MENU}, \textit{ESTADO\_JUGANDO} y \textit{ESTADO\_GAME\_OVER}. Con un aplauso se pasa del menú al juego, al chocar se pasa a fin de juego y con otro aplauso se vuelve al menú, pero solo después de 1,5 s para que el mismo ruido del choque no cuente.
 \\
 AC2 (\pend{100}\%): Se usaron estructuras (\textit{Sensores}, \textit{Pajaro}, \textit{Tubo}, \textit{Juego} y \textit{Musica}), arreglos (los tubos y las notas de cada canción), funciones que reciben punteros, como \textit{juego\_actualizar(Juego *j, const Sensores *s)} y \textit{opt3001\_leer\_reg(u8 reg, u16 *valor)}, y macros como \textit{CARGA\_TIMER(hz)} y las constantes de calibración.
 \\
-AC3 (\pend{100}\%): Además de los 3 periféricos de la AO1 se usaron el joystick y el sensor de temperatura TMP006~\cite{tmp006}. En el menú, cada vez que se mueve el joystick cambia la dificultad (fácil, normal o difícil), que es la velocidad de los tubos: 1, 2 o 3 píxeles por tick. Durante la partida, si la temperatura sube 2 °C sobre la del inicio, los tubos nuevos salen con un hueco de 30 píxeles en vez de 40, y la temperatura del HUD se pinta roja.
+AC3 (0\%): No se implementó. El grupo decidió quedarse con 4 actividades complementarias y priorizar que las elegidas funcionaran bien en la placa.
 \\
-AC4 (\pend{100}\%): Se creó la imagen de arranque con el FSBL, el bitstream y el programa, y se grabó en la memoria QSPI. Con el jumper JP5 en QSPI el juego parte solo al encender la placa~\cite{ayud08}.
+AC4 (0\%): No se implementó. El juego se carga desde Vitis por JTAG.
 \\
-AC5 (\pend{100}\%): Un ILA en modo monitor captura las transacciones AXI entre el procesador y axi\_musica mientras el juego corre, y un VIO permite silenciar el buzzer (\textit{vio\_mute}) y leer el período de la nota que suena (\textit{nota\_actual}). La diferencia entre ambos se explica en la sección de resultados.
+AC5 (0\%): No se implementó como actividad. Sí se usó un ILA para validar el IP (sección de resultados), pero no un VIO.
 \\
 AC6 (\pend{100}\%): El menú y el fin de juego tienen su melodía, compuesta por el grupo, y durante la partida suena un bip corto cada vez que se suma un punto. De noche el menú toca otra melodía. El IP solo genera el tono, y el programa en C recorre un arreglo de notas por canción y escribe en el IP la nota que toca en cada momento. Como el micrófono está en la misma placa que el buzzer, mientras suena una nota (y 100 ms después) el detector de aplausos no escucha, y por eso durante la partida no hay melodía, solo bips.
 \\
-AC7 (\pend{100}\%): El récord se guarda en el archivo \textit{record.txt} de la microSD y se lee al encender, usando la librería xilffs (FatFs)~\cite{xilffs,fatfs}. Si no hay tarjeta el juego funciona igual y muestra ``sin SD''.
+AC7 (\pend{100}\%): El récord se guarda en el archivo \textit{record.txt} de la microSD y se lee al encender, usando la librería xilffs (FatFs)~\cite{xilffs,fatfs}. Si no hay tarjeta el juego funciona igual y muestra ``sin SD''. Se probó apagando la placa: al volver a encender se leyó el récord guardado (6 puntos).
 \\
 \section{Resultados (3 puntos)}
 \label{sec:resultados}
 
 \textbf{Validación del IP con testbench.}
-Para validar axi\_musica se hizo un testbench que imita al procesador: escribe y lee los registros por AXI4-Lite igual que \textit{Xil\_Out32} y \textit{Xil\_In32}, y cuenta ciclo a ciclo cuánto tiempo la salida está en alto. Para que la simulación fuera corta se usó un período de 100 ciclos (1 MHz) en vez de una nota real. La lectura del registro ID devolvió 0x50320009, igual al valor esperado. Con volumen 0 la salida estuvo en alto 50 de 100 ciclos (50 $\%$) y con volumen 3 estuvo 6 de 100 (6,25 $\%$, es decir 100 dividido en 16). Con \textit{vio\_mute} en 1, y después con EN en 0, no hubo ningún pulso en 300 ciclos. Como la frecuencia de la nota es $f = 100\,\text{MHz}/\text{PERIODO}$ y PERIODO tiene 20 bits, la nota más grave que se puede tocar es de 95,4 Hz.
+Para validar axi\_musica se hizo un testbench que imita al procesador: escribe y lee los registros por AXI4-Lite igual que \textit{Xil\_Out32} y \textit{Xil\_In32}, y cuenta ciclo a ciclo cuánto tiempo la salida está en alto. Para que la simulación fuera corta se usó un período de 100 ciclos (1 MHz) en vez de una nota real. La lectura del registro ID devolvió 0x50320009, igual al valor esperado. Con volumen 0 la salida estuvo en alto 50 de 100 ciclos (50 $\%$) y con volumen 3 estuvo 6 de 100 (6,25 $\%$, es decir 100 dividido en 16). Con EN en 0 no hubo ningún pulso en 300 ciclos. Como la frecuencia de la nota es $f = 100\,\text{MHz}/\text{PERIODO}$ y PERIODO tiene 20 bits, la nota más grave que se puede tocar es de 95,4 Hz.
 
 \begin{figure}[h]
     \centering
@@ -125,8 +125,8 @@ Se puso un breakpoint en \textit{handler\_luz} y se corrió el juego con la piez
     \label{fig:debug}
 \end{figure}
 
-\textbf{ILA y VIO junto al procesador.}
-Con el juego corriendo desde Vitis, se abrió el Hardware Manager de Vivado sin volver a programar la placa y se puso el trigger del ILA en una escritura a la dirección de PERIODO (0x04). En la Fig. 4 la escritura toma 3 ciclos (30 ns): en el ciclo 16 el procesador pone la dirección 0x4 y el dato 0x0004A10A con AWVALID y WVALID en 1, en el 17 el IP los acepta con AWREADY y WREADY, y en el 18 responde BVALID con BRESP = OKAY. El dato 0x0004A10A son 303.370 ciclos, o sea $100\,\text{MHz}/303.370 = 329{,}6$ Hz, que es la nota Mi de la melodía del menú, la misma que el programa debía escribir en ese momento. El juego escribe PERIODO en cada tick, así que hay 30 de estas escrituras por segundo. Con el VIO, al poner \textit{vio\_mute} en 1 el buzzer se calló sin que el juego se detuviera, y \textit{nota\_actual} fue cambiando con cada nota de la melodía \pend{valores leídos}.
+\textbf{ILA junto al procesador.}
+Con el juego corriendo desde Vitis, se abrió el Hardware Manager de Vivado sin volver a programar la placa y se puso el trigger del ILA en una escritura a la dirección de PERIODO (0x04). En la Fig. 4 la escritura toma 3 ciclos (30 ns): en el ciclo 16 el procesador pone la dirección 0x4 y el dato 0x0004A10A con AWVALID y WVALID en 1, en el 17 el IP los acepta con AWREADY y WREADY, y en el 18 responde BVALID con BRESP = OKAY. El dato 0x0004A10A son 303.370 ciclos, o sea $100\,\text{MHz}/303.370 = 329{,}6$ Hz, que es la nota Mi de la melodía del menú, la misma que el programa debía escribir en ese momento. El juego escribe PERIODO en cada tick, así que hay 30 de estas escrituras por segundo.
 
 \begin{figure*}[t]
     \centering
@@ -135,14 +135,11 @@ Con el juego corriendo desde Vitis, se abrió el Hardware Manager de Vivado sin 
     \label{fig:ila}
 \end{figure*}
 
-\textbf{Diferencia entre ILA y VIO.}
-El ILA solo mira: guarda una ventana de muestras de las señales alrededor del trigger, a la velocidad del reloj del diseño, sin cambiar nada. Por eso sirve para ver una transacción AXI que dura pocos ciclos. El VIO en cambio puede leer y escribir señales desde el computador, pero se actualiza a la velocidad del JTAG, así que solo sirve para cosas lentas como silenciar el buzzer o ver qué nota suena~\cite{lab05,ug908}.
-
 \section{Resultados Implementación (0.1 puntos)}
 \label{sec:resultados_implementacion}
 En la placa los timers dieron 30 y 200 interrupciones por segundo durante el juego. Sin embargo, en el menú la pantalla mostraba 72 y 480. Los timers estaban bien, porque la razón entre ambos seguía siendo 200/30, pero el segundo se medía contando 30 ticks del juego y en el menú el programa tardaba más que un tick en dibujar los valores de los sensores, así que se perdían ticks y ese ``segundo'' duraba 2,4 s. Se corrigió midiendo el segundo con las interrupciones del Timer 1. \pend{confirmar con la placa} El micrófono en silencio marcó entre 510 y 515 de 1023 y la temperatura de la pieza fue 25 °C. \pend{agregar calibración del acelerómetro y del aplauso}
 
-Otro problema fue que el driver que genera Vivado 2020.1 para un IP propio trae un Makefile que no compila en Windows, porque usa *.c sin la función wildcard, y se tuvo que corregir a mano. El diseño completo, que incluye el ILA y el VIO, usa 4.644 LUT (26,4 $\%$), 6.349 flip-flops (18,0 $\%$) y 3 bloques de BRAM (5 $\%$), sin DSP, con un margen de setup de +1,300 ns a 100 MHz y una potencia estimada de 1,566 W. No se logró resolver \pend{listar lo que no funcione al final, con su porcentaje, o escribir que no quedaron problemas abiertos}.
+Otro problema fue que el driver que genera Vivado 2020.1 para un IP propio trae un Makefile que no compila en Windows, porque usa *.c sin la función wildcard, y se tuvo que corregir a mano. El diseño completo, que incluye el ILA, usa 4.459 LUT (25,3 $\%$), 5.983 flip-flops (17,0 $\%$) y 3 bloques de BRAM (5 $\%$), sin DSP, con un margen de setup de +1,348 ns a 100 MHz y una potencia estimada de 1,565 W. No se logró resolver \pend{listar lo que no funcione al final, con su porcentaje, o escribir que no quedaron problemas abiertos}.
 
 \section{Conclusiones (0.2)}
 \begin{itemize}
@@ -152,7 +149,7 @@ Otro problema fue que el driver que genera Vivado 2020.1 para un IP propio trae 
     \item Se esperaba que el buzzer no afectara al micrófono. Sin embargo, con la música sonando el detector marcó aplausos falsos con el pico saturado (511 sobre el reposo), varias veces por segundo, porque el buzzer está en la misma placa que el micrófono. Se resolvió ignorando el micrófono mientras suena una nota y 100 ms después, y dejando la partida solo con bips. \pend{confirmar en la placa cuántos aplausos falsos quedan}
     \item \pend{De N aplausos se detectaron M, con un umbral de 150 sobre el reposo de 512.}
     \item Sobre el juego, se esperaba procesar los 30 ticks de cada segundo. Durante la partida se procesaron los 30, pero en el menú solo 30 de cada 72 interrupciones del Timer 0 (42 $\%$), porque dibujar los valores de los sensores tarda más que los 33 ms de un tick. \pend{confirmar después de la corrección y agregar el tiempo de dibujo medido}
-    \item \pend{Uso de recursos: el juego completo ocupa X $\%$ de las LUT, y el ILA y el VIO se llevan Y de ellas.}
+    \item \pend{Uso de recursos: el juego completo ocupa X $\%$ de las LUT, y el ILA se lleva Y de ellas.}
 \end{itemize}
 
 \section{Trabajos Futuros (0.2)}

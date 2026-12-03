@@ -33,8 +33,6 @@ entity axi_musica_v1_0_S00_AXI is
 	port (
 		-- Users to add ports here
 		BUZZER_PWM  : out std_logic;                      -- al pin T14 (buzzer de la Booster)
-		vio_mute    : in  std_logic;                      -- desde el VIO: 1 = silencio forzado
-		nota_actual : out std_logic_vector(19 downto 0);  -- al VIO: periodo que esta sonando
 		-- User ports ends
 		-- Do not modify the ports beyond this line
 
@@ -143,7 +141,7 @@ architecture arch_imp of axi_musica_v1_0_S00_AXI is
 	signal volumen     : std_logic_vector(1 downto 0); -- VOLUMEN
 	signal contador    : unsigned(19 downto 0) := (others => '0'); -- diente de sierra 0..periodo
 	signal alto        : unsigned(19 downto 0);   -- ciclos en '1' dentro de cada periodo
-	signal sonando     : std_logic;               -- EN, periodo /= 0 y sin mute del VIO
+	signal sonando     : std_logic;               -- EN y periodo /= 0
 
 begin
 	-- I/O Connections assignments
@@ -419,7 +417,7 @@ begin
 	en      <= slv_reg0(0);
 	periodo <= unsigned(slv_reg1(19 downto 0));
 	volumen <= slv_reg2(1 downto 0);
-	sonando <= '1' when (en = '1') and (periodo /= 0) and (vio_mute = '0') else '0';
+	sonando <= '1' when (en = '1') and (periodo /= 0) else '0';
 
 	-- Contador diente de sierra: cuenta 0..periodo-1 y vuelve a 0.
 	-- Una vuelta completa dura "periodo" ciclos, asi la nota sale en 100e6/periodo Hz.
@@ -445,7 +443,6 @@ begin
 	  shift_right(periodo, 4) when others;   -- 6,25 % (mas suave)
 
 	BUZZER_PWM  <= '1' when (sonando = '1') and (contador < alto) else '0';
-	nota_actual <= std_logic_vector(periodo) when sonando = '1' else (others => '0');
 
 	-- User logic ends
 

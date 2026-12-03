@@ -5,7 +5,7 @@ use ieee.numeric_std.all;
 -- =============================================================================
 --  axi_musica (top del IP). Grupo 9 · IEE2463 SEP · Proyecto 2.
 --  Plantilla generada por Vivado (LAB03); el grupo solo agrego los 3 puertos de
---  usuario y los pasa al modulo S00_AXI, donde esta la logica (ver ese archivo).
+--  usuario (BUZZER_PWM) y lo pasa al modulo S00_AXI, donde esta la logica (ver ese archivo).
 -- =============================================================================
 entity axi_musica_v1_0 is
 	generic (
@@ -22,8 +22,6 @@ entity axi_musica_v1_0 is
 	port (
 		-- Users to add ports here
 		BUZZER_PWM  : out std_logic;                      -- al pin T14
-		vio_mute    : in  std_logic;                      -- desde el VIO
-		nota_actual : out std_logic_vector(19 downto 0);  -- hacia el VIO
 		-- User ports ends
 		-- Do not modify the ports beyond this line
 
@@ -63,8 +61,6 @@ architecture arch_imp of axi_musica_v1_0 is
 		);
 		port (
 		BUZZER_PWM  : out std_logic;
-		vio_mute    : in  std_logic;
-		nota_actual : out std_logic_vector(19 downto 0);
 		S_AXI_ACLK	: in std_logic;
 		S_AXI_ARESETN	: in std_logic;
 		S_AXI_AWADDR	: in std_logic_vector(C_S_AXI_ADDR_WIDTH-1 downto 0);
@@ -99,8 +95,6 @@ axi_musica_v1_0_S00_AXI_inst : axi_musica_v1_0_S00_AXI
 	)
 	port map (
 		BUZZER_PWM  => BUZZER_PWM,
-		vio_mute    => vio_mute,
-		nota_actual => nota_actual,
 		S_AXI_ACLK	=> s00_axi_aclk,
 		S_AXI_ARESETN	=> s00_axi_aresetn,
 		S_AXI_AWADDR	=> s00_axi_awaddr,

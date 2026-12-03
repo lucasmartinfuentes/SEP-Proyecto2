@@ -87,10 +87,6 @@ extern XIic  iic;            /* I2C: TMP006 (0x40) y OPT3001 (0x44)      */
 #define IMPULSO_ALETEO       (-6)
 #define VEL_CAIDA_MAX        5       /* limite de caida para no atravesar el suelo */
 #define VELOCIDAD_TUBOS      2
-#define HUECO_CALOR          30      /* AC3: hueco cuando hace calor */
-#define TEMP_CALOR           2       /* AC3: grados sobre la temp. del inicio */
-#define JOY_CENTRO           512     /* AC3: joystick suelto. CALIBRAR */
-#define JOY_UMBRAL           300     /* AC3: cuanto hay que moverlo */
 
 /* CALIBRAR: microfono. El reposo se mide solo al arrancar (calibrar_mic), asi
  * que hay que estar en silencio al encender. MIC_UMBRAL es cuanto debe superar
@@ -135,13 +131,11 @@ typedef struct {
     int16_t x_ant;      /* x del tick anterior (para borrar)         */
     int16_t hueco_y;    /* y donde empieza el hueco                  */
     u8      contado;    /* 1 si ya sumo punto                        */
-    u8      alto;       /* alto del hueco (AC3: baja con calor)      */
 } Tubo;
 
 typedef struct {
     int mic;            /* ADC 10 bits                               */
     int acx, acy, acz;  /* ADC 10 bits                               */
-    int joy_x, joy_y;   /* ADC 10 bits                               */
     int temp;           /* grados C (TMP006, read_tmp)               */
     u16 luz_raw;        /* registro 0x00 del OPT3001 sin procesar    */
 } Sensores;
@@ -155,8 +149,6 @@ typedef struct {
     u8          modo_noche;    /* lo cambia la interrupcion de luz          */
     u8          redibujar;     /* 1 = repintar todo el fondo en el proximo dibujo */
     u16         ticks_estado;  /* ticks desde que entro al estado actual    */
-    u8          dificultad;    /* AC3: 0 facil, 1 normal, 2 dificil         */
-    int         temp_inicio;   /* AC3: temperatura al empezar la partida    */
 } Juego;
 
 /* Globales. volatile = las tocan las interrupciones */
@@ -188,8 +180,6 @@ static volatile u8  bandera_segundo = 0;   /* paso 1 s */
 
 static Musica musica;                      /* IP axi_musica */
 static u8     cancion_menu = CANCION_MENU; /* la elige el usuario por UART */
-static u8     joy_suelto = 1;              /* AC3: joystick volvio al centro */
-static const char *nombres_dif[3] = { "FACIL", "NORMAL", "DIFICIL" };
 static u32 cuenta_int_luz = 0;    /* interrupciones de luz desde el encendido        */
 static u16 opt_leido_config = 0;  /* registros del OPT3001 leidos de vuelta          */
 static u16 opt_leido_bajo   = 0;
@@ -281,7 +271,6 @@ int main(void)
     cancion_menu = musica.cancion;
 
     juego_reiniciar(&juego);
-    juego.dificultad = 1;              /* AC3: parte en NORMAL */
     juego.estado = ESTADO_MENU;
     dibujar_menu(&juego);
 
@@ -325,27 +314,16 @@ int main(void)
             if ((ticks % 10) == 0) {
                 dibujar_diagnostico(&sensores);
 #if DEPURACION_UART
-                xil_printf("mic=%d acx=%d acy=%d acz=%d joy=%d luz_raw=0x%04x temp=%d\r\n",
+                xil_printf("mic=%d acx=%d acy=%d acz=%d luz_raw=0x%04x temp=%d\r\n",
                            sensores.mic, sensores.acx, sensores.acy, sensores.acz,
-                           sensores.joy_x, sensores.luz_raw, sensores.temp);
+                           sensores.luz_raw, sensores.temp);
 #endif
-            }
-            /* AC3: mover el joystick cambia la dificultad (una vez por empujon) */
-            if (abs(sensores.joy_x - JOY_CENTRO) > JOY_UMBRAL) {
-                if (joy_suelto) {
-                    juego.dificultad = (juego.dificultad + 1) % 3;
-                    joy_suelto = 0;
-                    dibujar_menu(&juego);
-                }
-            } else {
-                joy_suelto = 1;
             }
             /* Empieza con un aplauso */
             if (detectar_aleteo(&sensores)) {
                 /* semilla aleatoria: el valor del timer en el instante del aplauso */
                 srand((unsigned int)XTmrCtr_GetValue(&timer1, 0));
                 juego_reiniciar(&juego);          /* deja redibujar = 1 */
-                juego.temp_inicio = sensores.temp;   /* AC3 */
                 juego.estado = ESTADO_JUGANDO;
             }
             break;
@@ -587,8 +565,6 @@ static void leer_sensores_adc(volatile Sensores *s)
     s->acx   = read_acx();
     s->acy   = read_acy();
     s->acz   = read_acz();
-    s->joy_x = read_joyx();
-    s->joy_y = read_joyy();
 
     desv = s->mic - mic_reposo;          /* |mic - reposo| */
     if (desv < 0) desv = -desv;
@@ -648,14 +624,13 @@ static void juego_reiniciar(Juego *j)
         j->tubos[i].x_ant   = j->tubos[i].x;
         j->tubos[i].hueco_y = hueco_aleatorio();
         j->tubos[i].contado = 0;
-        j->tubos[i].alto    = HUECO_ALTO;
     }
 }
 
 static void juego_actualizar(Juego *j, const volatile Sensores *s)
 {
     int i;
-    int vel_tubos = VELOCIDAD_TUBOS - 1 + j->dificultad;   /* AC3: 1, 2 o 3 px */
+    int vel_tubos = VELOCIDAD_TUBOS;
     int inclinacion = s->acx - ACEL_REPOSO;   /* CALIBRAR: puede ser acy */
 
     /* --- Pajaro: gravedad, aleteo y limites --------------------------------- */
@@ -689,8 +664,6 @@ static void juego_actualizar(Juego *j, const volatile Sensores *s)
             t->x      += N_TUBOS * SEPARACION_TUBOS;    /* vuelve detras del ultimo */
             t->hueco_y = hueco_aleatorio();
             t->contado = 0;
-            /* AC3: con calor los tubos nuevos salen con el hueco mas chico */
-            t->alto = (s->temp >= j->temp_inicio + TEMP_CALOR) ? HUECO_CALOR : HUECO_ALTO;
         }
         if (!t->contado && (t->x + TUBO_ANCHO) < PAJARO_X) {   /* paso al pajaro */
             t->contado = 1;
@@ -717,7 +690,7 @@ static int juego_hay_choque(const Juego *j)
         int tx0 = t->x;
         int tx1 = t->x + TUBO_ANCHO;
         if (px1 > tx0 && px0 < tx1) {                         /* coinciden en x */
-            if (py0 < t->hueco_y || py1 > t->hueco_y + t->alto)
+            if (py0 < t->hueco_y || py1 > t->hueco_y + HUECO_ALTO)
                 return 1;                                     /* fuera del hueco */
         }
     }
@@ -776,7 +749,7 @@ static void pintar_rect(int x0, int y0, int x1, int y1, COLOR color)
 static void pintar_columnas_tubo(const Tubo *t, int x0, int x1)
 {
     pintar_rect(x0, HUD_ALTO, x1, t->hueco_y - 1, COLOR_TUBO);
-    pintar_rect(x0, t->hueco_y + t->alto, x1, PANTALLA_ALTO - 1, COLOR_TUBO);
+    pintar_rect(x0, t->hueco_y + HUECO_ALTO, x1, PANTALLA_ALTO - 1, COLOR_TUBO);
 }
 
 /* Franja superior: puntaje y temperatura (AO1). Se repinta entera: es chica. */
@@ -785,9 +758,8 @@ static void dibujar_hud(u32 puntaje, int temp)
     pintar_rect(0, 0, PANTALLA_ANCHO - 1, HUD_ALTO - 1, BLACK);
     GUI_DisString_EN(2, 1, "Pts:", &Font12, BLACK, WHITE);
     GUI_DisNum(34, 1, (int32_t)puntaje, &Font12, BLACK, WHITE);
-    COLOR c = (temp >= juego.temp_inicio + TEMP_CALOR) ? RED : YELLOW;   /* AC3: rojo = calor */
-    GUI_DisNum(90, 1, (int32_t)temp, &Font12, BLACK, c);
-    GUI_DisString_EN(112, 1, "C", &Font12, BLACK, c);
+    GUI_DisNum(90, 1, (int32_t)temp, &Font12, BLACK, YELLOW);
+    GUI_DisString_EN(112, 1, "C", &Font12, BLACK, YELLOW);
 }
 
 /* Abajo del menu: sensores en vivo, modo, int/s y registros del OPT3001
@@ -840,9 +812,8 @@ static void dibujar_menu(const Juego *j)
 {
     LCD_Clear(COLOR_CIELO_DIA);
     GUI_DisString_EN(8, 4, "FLAPPY VOZ", &Font16, COLOR_CIELO_DIA, BLACK);
-    GUI_DisString_EN(4, 22, "Aplaude: jugar", &Font12, COLOR_CIELO_DIA, BLACK);
-    GUI_DisString_EN(4, 34, "Joy:", &Font12, COLOR_CIELO_DIA, BLACK);     /* AC3 */
-    GUI_DisString_EN(40, 34, nombres_dif[j->dificultad], &Font12, COLOR_CIELO_DIA, BLACK);
+    GUI_DisString_EN(14, 22, "Aplaude para", &Font12, COLOR_CIELO_DIA, BLACK);
+    GUI_DisString_EN(30, 34, "empezar", &Font12, COLOR_CIELO_DIA, BLACK);
     GUI_DisString_EN(14, 46, "Record:", &Font12, COLOR_CIELO_DIA, BLACK);
     GUI_DisNum(76, 46, (int32_t)j->record, &Font12, COLOR_CIELO_DIA, BLACK);
 
